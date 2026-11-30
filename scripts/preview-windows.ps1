@@ -31,7 +31,9 @@ try {
     Assert-PreviewClosed
     $commit = git rev-parse --short HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Could not identify the current commit.' }
-    pnpm tauri build --debug --no-bundle
+    $pnpm = Get-Command pnpm.exe,pnpm.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (!$pnpm) { throw 'Could not locate the Windows pnpm executable.' }
+    & $pnpm.Source tauri build --debug --no-bundle
     if ($LASTEXITCODE -ne 0) { throw 'Windows preview build failed.' }
     if ((git rev-parse --short HEAD) -ne $commit) { throw 'The checkout changed during the build.' }
 } finally {
