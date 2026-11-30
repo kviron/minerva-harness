@@ -21,13 +21,15 @@ impl AgentManager {
         }
         let available_session = || {
             let state = task.state.lock();
-            if state.task.status == crate::AgentStatus::Archived || state.conversation.parent_of(subagent).is_none() {
+            if state.task.status == crate::AgentStatus::Archived
+                || state.history.conversation.parent_of(subagent).is_none()
+            {
                 return Err(IdeError::unavailable("the delegated child is unavailable"));
             }
             state.session_id.clone().ok_or_else(|| IdeError::unavailable("the task has no session"))
         };
         let saved = available_session()?;
-        let live = task.ensure_session().await.map_err(IdeError::internal)?;
+        let live = task.ensure_session(task.shared.shutdown_epoch()).await.map_err(IdeError::internal)?;
         if live.driver != Driver::Minerva || live.session != saved || available_session()? != saved {
             return Err(IdeError::unavailable("the original Minerva session is unavailable"));
         }
@@ -89,12 +91,14 @@ impl AgentManager {
         }
         let session = {
             let state = task.state.lock();
-            if state.task.status == crate::AgentStatus::Archived || state.conversation.parent_of(subagent).is_none() {
+            if state.task.status == crate::AgentStatus::Archived
+                || state.history.conversation.parent_of(subagent).is_none()
+            {
                 return Err(IdeError::unavailable("the delegated child is unavailable"));
             }
             state.session_id.clone().ok_or_else(|| IdeError::unavailable("the task has no session"))?
         };
-        let live = task.ensure_session().await.map_err(IdeError::internal)?;
+        let live = task.ensure_session(task.shared.shutdown_epoch()).await.map_err(IdeError::internal)?;
         if live.driver != Driver::Minerva
             || live.session != session
             || task.state.lock().session_id.as_deref() != Some(&session)
@@ -124,7 +128,7 @@ impl AgentManager {
             let state = task.state.lock();
             match &state.session_id {
                 Some(id) => id.clone(),
-                None if state.conversation.saved_subagents().is_empty() => return Ok(()),
+                None if state.history.conversation.saved_subagents().is_empty() => return Ok(()),
                 None => {
                     return Err(IdeError::unavailable(
                         "The delegated tree has no recoverable parent session; reconcile its children before removing this task",
@@ -133,7 +137,7 @@ impl AgentManager {
             }
         };
         let live = task
-            .ensure_session()
+            .ensure_session(task.shared.shutdown_epoch())
             .await
             .map_err(|error| IdeError::unavailable(format!("Cannot verify delegated work before removal: {error}")))?;
         if live.driver != Driver::Minerva || live.session != saved {

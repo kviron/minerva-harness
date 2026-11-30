@@ -22,6 +22,6 @@ impl AgentManager {
         if !state.delegated_read_only {
             return Err(IdeError::invalid("Native history ownership does not match delegated task"));
         }
-        Ok(Some(state.conversation.main.entries.clone()))
+        Ok(Some(state.history.conversation.main.entries.clone()))
     }
 }

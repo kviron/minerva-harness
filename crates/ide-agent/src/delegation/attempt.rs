@@ -121,7 +121,7 @@ pub(crate) async fn complete(
         Some("refusal") | Some("max_tokens") => ActivationState::Failed,
         _ => return Err("Unknown native completion outcome".into()),
     };
-    let text = turn_summary(&task.state.lock().conversation.main.entries, first_entry).to_owned();
+    let text = turn_summary(&task.state.lock().history.conversation.main.entries, first_entry).to_owned();
     let mut end = text.len().min(8192);
     while !text.is_char_boundary(end) {
         end -= 1;

@@ -37,6 +37,9 @@ impl AgentManager {
         if state.session_id.is_none() {
             return Err(IdeError::invalid("Start the conversation first"));
         }
+        if state.history.unreadable {
+            return Err(IdeError::unavailable("Cannot read the saved conversation"));
+        }
         let previous = state.task.clone();
         let previous_wanted = state.wanted.clone();
         let previous_pending = state.pending_model.clone();

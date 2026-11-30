@@ -58,6 +58,7 @@ impl HostExecutor {
         let writable = checkout.is_some();
         let prepared = self.prepare_native(snapshot, writable).await?;
         let (manager, ledger, intent) = self.resolve_attempt(snapshot).await?;
+        let epoch = manager.shared.shutdown_epoch();
         if prepared != intent {
             return Err(DelegationError::new(ErrorCode::OutcomeUnknown, "Native attempt changed during preparation"));
         }
@@ -87,6 +88,9 @@ impl HostExecutor {
         };
         {
             let mut state = task.state.lock();
+            if manager.shared.shut_down_since(epoch) {
+                return Err(DelegationError::new(ErrorCode::OutcomeUnknown, "The agent manager shut down."));
+            }
             if !state.delegated_read_only || state.busy {
                 return Err(DelegationError::new(ErrorCode::OutcomeUnknown, "Native task is not idle"));
             }
@@ -101,7 +105,10 @@ impl HostExecutor {
             live.peer.kill();
         }
         let prompt = crate::AgentPrompt { text: snapshot.request.prompt.clone(), ..Default::default() };
-        manager.shared.runtime.spawn(async move { task.run_with_attempt(prompt, Some(intent.operation_id)).await });
+        manager
+            .shared
+            .runtime
+            .spawn(async move { task.run_with_attempt(prompt, Some(intent.operation_id), epoch).await });
         Ok(handle)
     }
 }

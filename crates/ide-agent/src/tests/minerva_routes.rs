@@ -58,7 +58,7 @@ async fn saved_minerva_tasks_resolve_removed_connections_without_replacing_faile
         assert!(restored.shared.saved_task_spec(unknown).is_none());
     }
     for _ in 0..2 {
-        assert!(restored.task(&task.id).unwrap().ensure_session().await.is_err());
+        assert!(restored.task(&task.id).unwrap().ensure_session(restored.shared.shutdown_epoch()).await.is_err());
         assert_eq!(restored.task(&task.id).unwrap().state.lock().session_id.as_deref(), Some(saved.as_str()));
     }
     assert_eq!(
@@ -109,7 +109,7 @@ async fn minerva_provider_switch_keeps_session_and_rejects_old_connection_update
     let saved = handle.state.lock().session_id.clone();
     let model = handle.state.lock().task.model.clone();
     let entries = mgr.entries(&task.id, None).unwrap().len();
-    let old = Client::new(&handle, None);
+    let old = Client::new(&handle, handle.shared.shutdown_epoch(), None);
     mgr.set_config(&task.id, "provider", "minerva.api.two".into()).await.unwrap();
     assert_eq!(handle.state.lock().session_id, saved);
     assert_eq!(handle.state.lock().task.provider, "minerva.api.two");
@@ -134,7 +134,7 @@ async fn minerva_provider_switch_keeps_session_and_rejects_old_connection_update
     assert!(old.on_request("session/request_permission", json!({})).is_err());
     assert!(mgr.set_config(&task.id, "provider", "claude".into()).await.is_err());
 
-    handle.ensure_session().await.unwrap();
+    handle.ensure_session(handle.shared.shutdown_epoch()).await.unwrap();
     let settings = handle.setting_changes.lock().await;
     {
         let mut state = handle.state.lock();
@@ -282,7 +282,7 @@ async fn minerva_model_changes_clear_previous_effort_and_restore_it_on_failure()
             agent.calls.lock().clear();
             handle.apply_late_choices();
             handle.recycle_resumable_session();
-            handle.ensure_session().await.unwrap();
+            handle.ensure_session(handle.shared.shutdown_epoch()).await.unwrap();
             assert!(!agent.calls.lock().iter().any(|call| call == "session/set_config_option \"high\""));
             mgr.set_config(&task.id, "effort", "high".into()).await.unwrap();
             assert!(handle.state.lock().wanted.iter().any(|choice| choice.id == "effort" && choice.value == "high"));
@@ -324,7 +324,7 @@ async fn minerva_model_change_waits_for_reconnect_before_replacing_its_choices()
     agent.calls.lock().clear();
     let reconnect = tokio::spawn({
         let handle = handle.clone();
-        async move { handle.ensure_session().await }
+        async move { handle.ensure_session(handle.shared.shutdown_epoch()).await }
     });
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {

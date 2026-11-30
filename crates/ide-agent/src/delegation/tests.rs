@@ -204,7 +204,7 @@ async fn native_prepare_is_durable_idempotent_and_never_dispatches() {
     assert!(!task.state.lock().busy);
     assert!(task.live.lock().is_none());
     task.emit_attention(crate::AgentAttentionReason::Finished);
-    task.state.lock().conversation.apply(None, &serde_json::json!({"sessionUpdate":"tool_call","toolCallId":"read","title":"Read file","kind":"read","status":"completed"}), 1.0);
+    task.state.lock().history.conversation.apply(None, &serde_json::json!({"sessionUpdate":"tool_call","toolCallId":"read","title":"Read file","kind":"read","status":"completed"}), 1.0);
     task.push_entry(crate::AgentEntry::Agent { text: "Native full history".into() });
     task.persist();
     task.flush();
@@ -231,14 +231,17 @@ async fn native_prepare_is_durable_idempotent_and_never_dispatches() {
         .unwrap();
     let parent = manager.task(&parent_task.id).unwrap();
     parent.state.lock().session_id = Some("parent".into());
-    parent.state.lock().conversation.apply(
+    parent.state.lock().history.conversation.apply(
         None,
         &serde_json::json!({"sessionUpdate":"subagent_update","sessionId":"del_child","state":{"state":"idle"}}),
         1.0,
     );
     assert_eq!(manager.entries(&parent_task.id, Some("del_child".into())).unwrap().len(), 2);
     assert!(task.state.lock().delegated_read_only);
-    assert_eq!(task.ask_permission(&serde_json::json!({})), serde_json::json!({"outcome":{"outcome":"cancelled"}}));
+    assert_eq!(
+        task.ask_permission(&serde_json::json!({}), task.shared.shutdown_epoch()),
+        serde_json::json!({"outcome":{"outcome":"cancelled"}})
+    );
     assert!(task.state.lock().wanted.iter().any(|c| c.id == "mode" && c.value == "read-only"));
     assert!(
         manager
@@ -523,7 +526,7 @@ async fn native_host_dispatch_case(agent: &str) {
     })
     .await
     .unwrap();
-    assert!(manager.task(&handle.session_id).unwrap().state.lock().turns.iter().all(Option::is_none));
+    assert!(manager.task(&handle.session_id).unwrap().state.lock().history.turns.iter().all(Option::is_none));
     snapshot.previous_handle = Some(handle.clone());
     snapshot.handle = None;
     snapshot.activation_id = "followup-activation".into();

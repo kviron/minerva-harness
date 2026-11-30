@@ -31,7 +31,7 @@ async fn idle_task(manager: &crate::AgentManager, settled: bool) -> (Arc<crate::
         .unwrap();
     let task = manager.task(&created.id).unwrap();
     task.state.lock().delegated_read_only = true;
-    let session = task.ensure_session().await.unwrap().session;
+    let session = task.ensure_session(task.shared.shutdown_epoch()).await.unwrap().session;
     let operation = format!("op-{}", task.id);
     let store = super::super::attempt::open_for_turn(&manager.shared.paths.store_dir).await.unwrap();
     store
@@ -115,7 +115,7 @@ async fn idle_native_cap_evicts_oldest_confirmed_connections_and_resumes_the_ori
     .await
     .expect("last background completion must enforce the idle cap immediately");
     let original = first.state.lock().session_id.clone().unwrap();
-    let resumed = first.ensure_session().await.unwrap();
+    let resumed = first.ensure_session(first.shared.shutdown_epoch()).await.unwrap();
     assert_eq!(resumed.session, original);
     assert!(!first.start_fresh.load(Ordering::Acquire));
     tokio::time::timeout(std::time::Duration::from_secs(3), async {
