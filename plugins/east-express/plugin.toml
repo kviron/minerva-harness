@@ -1,0 +1,12 @@
+id = "minerva.east-express"
+name = "Восточный экспресс"
+version = "0.1.1"
+description = "Базовый плагин Восточного экспресса для Minerva IDE."
+categories = ["tools"]
+engines.openidea = "^1.18"
+wasm = "dist/plugin.wasm"
+
+[[contributes.commands]]
+id = "about"
+title = "Восточный экспресс: О плагине"
+category = "Восточный экспресс"
