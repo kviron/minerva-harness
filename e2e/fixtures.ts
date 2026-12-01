@@ -18,6 +18,7 @@ export const test = base.extend<{ workbench: Page }>({
     await expect(page.locator("#splash")).toHaveCount(0);
     await page.getByRole("button", { name: "Workspace mode" }).click();
     await page.getByRole("option", { name: "Development", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Workspace mode" })).toHaveText("Development");
     await expect(page.getByRole("tree", { name: "Project" })).toBeVisible();
     await expect(page.getByRole("treeitem", { name: /acme-api/ })).toBeVisible();
     // Editor layout tests use the upstream canvas; Minerva's Development mode also opens Agents.

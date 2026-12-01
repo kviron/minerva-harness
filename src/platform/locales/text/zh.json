@@ -11695,6 +11695,5 @@
   "GDB executable": "GDB 可执行文件",
   "LLDB DAP executable": "LLDB DAP 可执行文件",
   "Requires GDB 14 or newer. Leave blank for automatic discovery.": "需要 GDB 14 或更高版本。留空则自动查找。",
-  "Leave blank for automatic discovery.": "留空则自动查找。",
-  "Subagents at work": "工作中的子 agent"
+  "Leave blank for automatic discovery.": "留空则自动查找。"
 }
