@@ -51,6 +51,7 @@ export function SessionStatus({
   commits,
   effortAnnouncement,
   onOpenChanges,
+  onOpenMemory,
 }: {
   task: AgentTask;
   head: string | null;
@@ -59,6 +60,7 @@ export function SessionStatus({
   effortAnnouncement: string | null;
   onOpenChanges: () => void;
   entries: AgentEntry[] | null;
+  onOpenMemory?: () => void;
 }) {
   const tx = useTx();
   const project = useProject((s) => s.project);
@@ -155,7 +157,7 @@ export function SessionStatus({
           </span>
         )}
         <span className={styles.statusMeters}>
-          <Meters task={task} entries={entries} />
+          <Meters task={task} entries={entries} onOpenMemory={onOpenMemory} />
         </span>
         <StatusActions task={task} terminal={hasTaskTerminal(task, projectRoot)} />
       </span>
@@ -167,7 +169,15 @@ export function SessionStatus({
  * Compact context-window meter in the status bar; clicking it opens the unified
  * Session Info popover with cost, context breakdown, last-turn tokens and usage limits.
  */
-function Meters({ task, entries }: { task: AgentTask; entries: AgentEntry[] | null }) {
+function Meters({
+  task,
+  entries,
+  onOpenMemory,
+}: {
+  task: AgentTask;
+  entries: AgentEntry[] | null;
+  onOpenMemory?: () => void;
+}) {
   const tx = useTx();
   const show = useProject((s) => s.settings?.agents);
   const busy = isBusy(task.status);
@@ -180,11 +190,11 @@ function Meters({ task, entries }: { task: AgentTask; entries: AgentEntry[] | nu
 
   const work = show?.showWorkTime !== false && entries ? workTime(entries, busy ? now : null) : 0;
   const hasInfo = Boolean(usage || limits.length || cost || turnTokens);
-  if (!hasInfo && work < 1000) return null;
+  if (!hasInfo && !onOpenMemory && work < 1000) return null;
 
   return (
     <span className={styles.meters}>
-      {hasInfo && (
+      {(hasInfo || onOpenMemory) && (
         <ContextMeter
           key={task.id}
           task={task}
@@ -193,6 +203,7 @@ function Meters({ task, entries }: { task: AgentTask; entries: AgentEntry[] | nu
           cost={cost}
           turnTokens={turnTokens}
           now={now}
+          onOpenMemory={onOpenMemory}
         />
       )}
       {work >= 1000 && (

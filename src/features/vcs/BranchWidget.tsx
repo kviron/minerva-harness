@@ -37,13 +37,7 @@ import {
 } from "./branches";
 import { branchPresentation, extensionPopupActions, useBranchWidgetExtensions } from "./branchWidgetExtensions";
 import { branchMenu, commonBranchMenu, inRepo, tagMenu } from "./branchMenu";
-import {
-  loadFavoriteBranches,
-  recentBranches,
-  configuredRemoteNames,
-  toggleFavoriteBranch,
-  useFavoriteBranches,
-} from "./branchOps";
+import { recentBranches, configuredRemoteNames, toggleFavoriteBranch, useFavoriteBranchesOf } from "./branchOps";
 import { inProgress, operationTitle, type InProgress } from "./operations";
 import {
   branchRepositoryRoots,
@@ -183,8 +177,9 @@ export function BranchWidget({ place = "toolbar" }: { place?: BranchWidgetPlace 
 
 export function BranchesPopupHost() {
   const open = useBranchesPopup((s) => s.open);
+  const allUnavailable = useVcs((s) => s.roots.length === 0 && s.unavailableRoots.length > 0);
   const from = useBranchesPopup((s) => s.from);
-  if (!open) return null;
+  if (!open || allUnavailable) return null;
   const anchor = branchWidgetAnchor(from) ?? { x: window.innerWidth / 2 - 160, y: 60 };
   return <BranchesPopup anchor={anchor} onClose={() => useBranchesPopup.setState({ open: false })} />;
 }
@@ -500,15 +495,15 @@ function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallb
     live ? (s.branch?.head ?? null) : root ? (s.heads[root]?.head ?? null) : (s.branch?.head ?? null),
   );
   const [query, setQuery] = useState("");
-  const [recent] = useState(recentBranches);
+  const recent = useMemo(() => recentBranches(root ?? selected), [root, selected]);
   const [active, setActive] = useState(0);
   const { menuFor, setMenuFor, openTagMenu } = useBranchSubmenu();
   const listRef = useRef<HTMLDivElement>(null);
-  const favorites = useFavoriteBranches((s) => s.names);
+  const favoritesOf = useFavoriteBranchesOf();
+  const favorites = useMemo(() => favoritesOf(root), [favoritesOf, root]);
   const [tags, setTags] = useState<string[]>([]);
   useEffect(() => {
     if (live) void loadBranches().catch(() => undefined);
-    loadFavoriteBranches();
   }, [root, live]);
   useEffect(() => {
     if (!root || live || fallback) return;
@@ -562,6 +557,7 @@ function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallb
       items: scoped(
         branchMenu(row.branch, current, closeAll, {
           branches,
+          repo: root,
           headCommit: root ? (useVcs.getState().heads[root]?.headCommit ?? null) : undefined,
           existingWorktree: worktreeFor(root ?? currentRepo(), row.branch.name),
         }),
@@ -670,7 +666,9 @@ function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallb
           aria-label="Branches"
           className={styles.list}
           empty={<span className={styles.empty}>{loaded ? tx("No matching branches") : tx("Loading…")}</span>}
-          renderItem={(r) => (r.type === "group" ? <GroupRowView row={r} /> : <BranchRowView row={r} repo={root} />)}
+          renderItem={(r) =>
+            r.type === "group" ? <GroupRowView row={r} /> : <BranchRowView row={r} repo={root} branches={branches} />
+          }
         />
       </div>
       {menuFor && <SubMenu {...menuFor} onClose={() => setMenuFor(null)} />}
@@ -725,8 +723,9 @@ function MultiRepoPanel({
   const heads = useVcs((s) => s.heads);
   const operations = useVcs((s) => s.operations);
   const version = useVcs((s) => s.version);
-  const favorites = useFavoriteBranches((s) => s.names);
-  const [recent] = useState(recentBranches);
+  const favorites = useFavoriteBranchesOf();
+  // The branches listed below are the current repository's, and so are its recent ones.
+  const recent = useMemo(() => recentBranches(current), [current]);
   const [tags, setTags] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -753,7 +752,6 @@ function MultiRepoPanel({
     searchRef.current?.focus();
   };
 
-  useEffect(() => loadFavoriteBranches(), []);
   // Every repository's branches (common ones, submenus, search); refreshed after operations.
   useEffect(() => {
     let live = true;
@@ -854,6 +852,7 @@ function MultiRepoPanel({
         row.repo.root,
         branchMenu(row.branch, row.repo.head, closeAll, {
           branches: all[row.repo.root],
+          repo: row.repo.root,
           headCommit: row.repo.headCommit,
           existingWorktree: worktreeFor(row.repo.root, row.branch.name),
         }),
@@ -1013,6 +1012,7 @@ function MultiRepoPanel({
           renderItem={(r) => (
             <RepoRowView
               row={r}
+              branches={r.type === "branch" ? all[r.repo.root] : undefined}
               operation={r.type === "repo" ? operations[r.repo.root] : undefined}
               sync={
                 r.type === "common" && !r.branch.remote
@@ -1058,10 +1058,20 @@ function branchIndent(depth: number) {
   return depth ? { paddingInlineStart: `min(${depth * INDENT}px, ${(30 * depth) / (depth + 3)}%)` } : undefined;
 }
 
-function RepoRowView({ row, operation, sync }: { row: RepoRow; operation?: string; sync?: BranchSyncSummary }) {
+function RepoRowView({
+  row,
+  branches,
+  operation,
+  sync,
+}: {
+  row: RepoRow;
+  branches?: readonly Branch[];
+  operation?: string;
+  sync?: BranchSyncSummary;
+}) {
   switch (row.type) {
     case "branch":
-      return <BranchRowView row={row} repo={row.repo.root} />;
+      return <BranchRowView row={row} repo={row.repo.root} branches={branches} />;
     case "action":
     case "tag":
       return <BranchRowView row={row} />;
@@ -1128,9 +1138,12 @@ function GroupRowView({ row }: { row: { key: string; label: string; expanded: bo
 function BranchRowView({
   row,
   repo,
+  branches,
 }: {
   row: BranchRow | Extract<RepoRow, { type: "action" | "branch" | "tag" }>;
   repo?: string;
+  /** The branches of `repo`, for the star. */
+  branches?: readonly Branch[];
 }) {
   const pending = useVcs((s) =>
     row.type === "branch"
@@ -1187,7 +1200,7 @@ function BranchRowView({
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.stopPropagation();
-            toggleFavoriteBranch(b);
+            void toggleFavoriteBranch(b, repo, branches);
           }}
         >
           <Icon name={row.favorite ? "star" : "star-outline"} size={14} className={styles.starIcon} />

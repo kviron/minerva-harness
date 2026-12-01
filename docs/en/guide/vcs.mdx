@@ -102,9 +102,11 @@ In the Commit tool window, choose a run configuration and turn on **Run Tests** 
 
 Before committing, OpenIDEA also warns about committing in detached HEAD or during a rebase, file names that cause problems on other systems, files larger than 50 MB, and CRLF line endings. A warning stops the commit once; click **Commit Anyway** to go ahead.
 
-### Sign commits with GPG
+### Sign commits with GPG or SSH
 
-Open **Settings › Version Control › Git › Configure GPG Signature** in a trusted project. Choose the repository, enable **Sign commits with GPG**, and select an OpenPGP signing key. OpenIDEA saves the settings to that repository's Git config. Subsequent commits use the repository's configured signer.
+Open **Settings › Version Control › Git › Configure GPG Signature** in a trusted project. Choose the repository and a **Signing format**, enable signing, and select a key. OpenIDEA saves the settings to that repository's Git config (`gpg.format`, `commit.gpgsign`, `user.signingkey`). Subsequent commits use the repository's configured signer.
+
+For SSH, the list shows the keys ssh-agent holds, then the public keys in `~/.ssh`. A key with a passphrase must be in ssh-agent (`ssh-add`), since a commit from the IDE cannot ask for it. SSH signing needs Git 2.34 or later. To see your SSH-signed commits as verified in the log, list your key in the file that `gpg.ssh.allowedSignersFile` names, as on the command line.
 
 ### Modal commit
 
@@ -276,7 +278,7 @@ Retention is set in the **Local History** section of **Settings › Appearance &
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Commit**             | Non-modal commit interface, clearing the message after commit, message inspections (blank line after subject, subject and body length, right margin), default commit checks.                                                                      |
 | **Confirmation**       | What to do when files are created or deleted, **Show options before Update**, confirm before dropping commits, highlight modified folders in the Project view, history row limit.                                                                 |
-| **Directory Mappings** | Add and remove Git repository mappings and exclude auto-detected repositories from Git integration.                                                                                                                                               |
+| **Directory Mappings** | Add and remove Git repository mappings and exclude auto-detected repositories from Git integration. Unreachable mapped repositories are marked unavailable while other repositories keep working.                                                 |
 | **Issue Navigation**   | Regex patterns that turn issue IDs in commit messages into links (presets for JIRA, YouTrack and GitHub).                                                                                                                                         |
 | **Log**                | Reference and time display, visible columns.                                                                                                                                                                                                      |
 | **Shelf**              | Remove applied files from the shelf.                                                                                                                                                                                                              |

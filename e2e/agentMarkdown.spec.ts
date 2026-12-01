@@ -50,6 +50,9 @@ const REPLY = [
 
 async function openReply(page: Page, text: string, imageData?: string, theme?: "dark" | "light") {
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   await page.evaluate(
     async ({ task, text, imageData, theme }) => {

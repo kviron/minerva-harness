@@ -477,6 +477,7 @@ function ConfigPicker({
               ? modeIcon(opt.value)
               : undefined,
       }))}
+      alignDetails
       searchable={option.category === "model"}
       onChange={(v) => onChange(option.id, v)}
       renderValue={
@@ -610,6 +611,7 @@ function ModelPicker({
                 value={modelValue}
                 options={configPickerOptions(model, pinnedModels, false)}
                 searchable
+                alignDetails
                 listClassName={styles.modelList}
                 onChoose={(v) => {
                   onChange(model.id, v);
@@ -688,6 +690,7 @@ function ModelSettings({
             </span>
             <SelectListbox
               aria-label={label}
+              alignDetails
               value={currentValue}
               options={o.values.map((v) => agentValueOption(v))}
               onChoose={(v) => {

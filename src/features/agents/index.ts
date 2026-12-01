@@ -21,6 +21,7 @@ import {
   registerMenuGroup,
   registerMenuSlotItem,
   registerOverlay,
+  registerRunningAgentTasksProvider,
   registerStatusItem,
   registerTitleItem,
   registerToolWindow,
@@ -36,6 +37,7 @@ import {
   SESSION_KIND,
   TASK_DRAG,
   TOOL_WINDOW,
+  isInterrupted,
   providerIcon,
 } from "./model";
 import { sendPaths, sendSelection, trackEditorCopies } from "./references";
@@ -45,6 +47,7 @@ import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
 import { clearAgentTabFontZoom } from "./fontZoom";
 import {
+  activeAgentTasks,
   closeActiveTask,
   closeAndNewTask,
   connect,
@@ -55,6 +58,8 @@ import {
   refreshTaskModels,
   selectDraftProject,
   releaseClosedTaskCache,
+  setAutoResumeOnce,
+  trackNetworkOnline,
   trackPromptHistory,
   useAgents,
 } from "./store";
@@ -124,6 +129,11 @@ export function activate(): () => void {
     }),
     activateTaskWindows(),
     trackPromptHistory(),
+    trackNetworkOnline(),
+    registerRunningAgentTasksProvider({
+      running: activeAgentTasks,
+      setAutoResumeOnce,
+    }),
     activateSettingsPages(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),
@@ -172,7 +182,9 @@ export function activate(): () => void {
       headerActions: lazyComponent(() => import("./AgentsView").then((m) => m.AgentsHeaderActions)),
       useBadge: () => {
         const n = useAgents(
-          (s) => [...s.tasks.values()].filter((t) => t.status === "needsInput" || s.unread.has(t.id)).length,
+          (s) =>
+            [...s.tasks.values()].filter((t) => t.status === "needsInput" || isInterrupted(t) || s.unread.has(t.id))
+              .length,
         );
         return n || null;
       },

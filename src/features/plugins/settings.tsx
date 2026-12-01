@@ -1,14 +1,15 @@
 /** IDE-rendered plugin settings; every control edits the dialog's staged form. */
 import { useMemo, useRef, useState } from "react";
 import { tx, VerbatimTextContext } from "@/platform/i18n";
+import { executeAction } from "@/platform/actions";
 import { ask } from "@/workbench/messages";
 import { Button, Checkbox, IconButton, Input, Select, T } from "@/ui";
-import { registerSettingsPages, useSettingsForm } from "@/workbench/contributions";
+import { registerSettingsPages, useSettingsForm, useSettingsPages } from "@/workbench/contributions";
 import { pluginsBackend } from "./backend";
 import { localizeContributions, usePluginCatalogs } from "./pluginText";
 import { itemsOf } from "./projection";
 import { SecretsDetails, type SecretDecl } from "./secrets";
-import { usePlugins } from "./store";
+import { PERMISSIONS_FOCUS, SETTINGS_PAGE_ID, usePlugins } from "./store";
 import styles from "./PluginSettings.module.css";
 
 export interface SettingSchema {
@@ -62,7 +63,25 @@ export function withPluginSetting(
   return next;
 }
 
-export const pluginSettingsPageId = (pluginId: string) => `plugins.${pluginId.replace(/\./g, "-")}`;
+export const pluginSettingsPageId = (pluginId: string, root = false) =>
+  root ? `plugin:${encodeURIComponent(pluginId).replaceAll(".", "%2E")}` : `plugins.${pluginId.replace(/\./g, "-")}`;
+const pluginSettingsSubPageId = (pluginId: string, page: string, root = false) =>
+  `${pluginSettingsPageId(pluginId, root)}.settings:${page}`;
+
+/**
+ * `settings.open` / `settings.open-permissions`: Settings at the plugin's own node, one of its
+ * declared sub-pages, or the Plugins page with its permissions in view.
+ */
+export function openPluginSettings(pluginId: string, page: string | null, permissions: boolean): void {
+  // Settings may open in its own window: the target travels as `page#focus`.
+  const root = useSettingsPages.getState().pages.has(pluginSettingsPageId(pluginId, true));
+  const target = permissions
+    ? `${SETTINGS_PAGE_ID}#${PERMISSIONS_FOCUS}${pluginId}`
+    : page
+      ? pluginSettingsSubPageId(pluginId, page, root)
+      : pluginSettingsPageId(pluginId, root);
+  void executeAction("file.settings", target);
+}
 
 function ValueControl({
   s,
@@ -513,9 +532,7 @@ function PluginSecrets({ pluginId, names }: { pluginId: string; names?: string[]
 }
 
 export function projectSettings(pluginId: string, decl: SettingsDecl): () => void {
-  const id = decl.root
-    ? `plugin:${encodeURIComponent(pluginId).replaceAll(".", "%2E")}`
-    : pluginSettingsPageId(pluginId);
+  const id = pluginSettingsPageId(pluginId, decl.root);
   const pages = decl.pages ?? [];
   const hasSecretsPage = pages.some((p) => p.showSecrets || p.secretNames != null);
   return registerSettingsPages([
@@ -526,9 +543,11 @@ export function projectSettings(pluginId: string, decl: SettingsDecl): () => voi
       keywords: ["plugin", pluginId, ...keywords(decl)],
       component: pages.length ? undefined : settingsPage(pluginId, decl),
     },
-    ...pages.map((p) => ({
-      id: `${id}.settings:${p.id}`,
+    // In the manifest's order, not alphabetically by title.
+    ...pages.map((p, i) => ({
+      id: pluginSettingsSubPageId(pluginId, p.id, decl.root),
       title: p.title,
+      order: i,
       projectScope: !p.global,
       keywords: [pluginId, decl.title, ...keywords(p)],
       component: settingsPage(pluginId, p, p.secretNames ?? (!hasSecretsPage || p.showSecrets === true)),
