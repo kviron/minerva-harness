@@ -1,6 +1,6 @@
 # Minerva IDE 0.3.1
 
-- Updated the OpenIDEA foundation through upstream commit `43c8699be` (December 1, 2026), including v0.1.55, v0.1.56 and subsequent main-branch fixes.
+- Updated the OpenIDEA foundation through upstream commit `190e5639f` (December 1, 2026), including v0.1.55, v0.1.56 and subsequent main-branch fixes.
 - Added automatic changed-file summaries after completed agent replies, with line totals, an expandable file list and links to the turn diff.
 - Fixed Markdown file links containing heading anchors, including non-ASCII headings.
 - Added global plugin user settings, protected credential fields and grouped plugin tool windows.

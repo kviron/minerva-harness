@@ -5963,6 +5963,12 @@ export type CoverageSuite = {
 	files: FileCoverage[],
 };
 
+/**  C/C++ debugger executables. Empty paths use automatic discovery. */
+export type CppDebuggerSettings = {
+	gdbExecutable?: string,
+	lldbDapExecutable?: string,
+};
+
 /**  Payload for creating a new instruction or rule file. */
 export type CreateAgentMemoryInput = {
 	scope: McpScope,
@@ -6972,6 +6978,7 @@ export type DebuggerSettings = {
 	/**  Java: whether to reload changed classes into running debug sessions after compilation. */
 	hotSwapAfterCompile?: HotSwapPolicy,
 	python?: PythonDebuggerSettings,
+	cpp?: CppDebuggerSettings,
 };
 
 /**  An editor decoration. */
