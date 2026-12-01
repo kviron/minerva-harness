@@ -6057,5 +6057,8 @@
   "Create Library": "Criar biblioteca",
   "Library name": "Nome da biblioteca",
   "Library name cannot be empty.": "O nome da biblioteca não pode estar vazio.",
-  "A library with this name already exists.": "Já existe uma biblioteca com este nome."
+  "A library with this name already exists.": "Já existe uma biblioteca com este nome.",
+  "View changes": "Ver alterações",
+  "Show {count} more files": "Mostrar mais {count} arquivos",
+  "Settings for all projects.": "Configurações para todos os projetos."
 }

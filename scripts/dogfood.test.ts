@@ -95,12 +95,12 @@ describe("dogfood local and all", () => {
     expect(Date.now() - started).toBeLessThan(3_000);
   });
 
-  it("keeps the vanilla app identifier so settings, MCP, Skills and agent sessions are shared, without updates", () => {
+  it("keeps the Minerva app identifier so settings, MCP, Skills and agent sessions are shared, without updates", () => {
     const baseConfig = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8")) as {
       identifier: string;
     };
     const override = dogfoodTauriConfig(DEFAULT_DOGFOOD_APP_NAME, ["../target/dogfood-icons/dogfood.icns"]);
-    expect(baseConfig.identifier).toBe("ai.l0ng.openidea");
+    expect(baseConfig.identifier).toBe("ru.minerva.ide");
     expect("identifier" in override).toBe(false);
     expect(override).toEqual({
       productName: "openidea_dogfood",

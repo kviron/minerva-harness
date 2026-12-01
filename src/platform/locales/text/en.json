@@ -4966,5 +4966,8 @@
   "“{name}” is pinned to this device, so the launch may fail. Connect it, or change the device in the run configuration.": "“{name}” is pinned to this device, so the launch may fail. Connect it, or change the device in the run configuration.",
   "… {more} more lines": "… {more} more lines",
   "…and older commits": "…and older commits",
-  "⌘Enter": "⌘Enter"
+  "⌘Enter": "⌘Enter",
+  "View changes": "View changes",
+  "Show {count} more files": "Show {count} more files",
+  "Settings for all projects.": "Settings for all projects."
 }

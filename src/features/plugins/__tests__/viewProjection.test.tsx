@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PluginInfo, UiContribution } from "@/bindings";
+import { ToolWindowView } from "@/workbench/toolwindows/ToolWindows";
 import { setContext, useContextKeys } from "@/platform/context";
 import { useContributions, useServiceProviders } from "@/workbench/contributions";
 import { createMemoryPluginsBackend, setPluginsBackend } from "../backend";
@@ -19,6 +20,7 @@ const view = (id: string, extra = {}): UiContribution => ({
 let stop: () => void;
 
 beforeEach(() => {
+  localStorage.clear();
   clearUiContributions();
   useContextKeys.setState({}, true);
   stop = defineViewUiPoints();
@@ -42,15 +44,17 @@ it("does not activate inactive plugins for declarations or hidden and unselected
   syncUiContributions(items, plugins);
   expect(renderView).not.toHaveBeenCalled();
   const window = useContributions.getState().toolWindows.get(groupId)!;
-  render(<window.component id={groupId} />);
+  render(<ToolWindowView tw={window} hidden={false} />);
   expect(await screen.findByText("beans content")).toBeInTheDocument();
   expect(renderView.mock.calls.map((c) => c[1])).toEqual(["beans"]);
   act(() => setContext("plugin.spring.ready", true));
-  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["routes", "beans"]);
+  await userEvent.click(screen.getByRole("button", { name: "beans" }));
+  expect(screen.getAllByRole("menuitemcheckbox").map((t) => t.textContent)).toEqual(["routes", "beans"]);
   expect(renderView.mock.calls.map((c) => c[1])).toEqual(["beans"]);
-  await userEvent.click(screen.getByRole("tab", { name: "routes" }));
+  await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "routes" }));
   expect(await screen.findByText("routes content")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("tab", { name: "beans" }));
+  await userEvent.click(screen.getByRole("button", { name: "routes" }));
+  await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "beans" }));
   expect(screen.getByText("beans content")).toBeVisible();
   expect(renderView.mock.calls.map((c) => c[1])).toEqual(["beans", "routes"]);
   act(() => syncUiContributions([], plugins));
@@ -59,7 +63,7 @@ it("does not activate inactive plugins for declarations or hidden and unselected
   expect(useContributions.getState().toolWindows.has(groupId)).toBe(false);
 });
 
-it("keeps declaration order when a single view changes", () => {
+it("keeps declaration order when a single view changes", async () => {
   const items = [view("routes"), view("beans")];
   syncUiContributions(items, plugins);
   syncUiContributions([view("routes", { title: "Updated routes" }), items[1]!], plugins);
@@ -67,19 +71,21 @@ it("keeps declaration order when a single view changes", () => {
   expect(window.title).toBe("Updated routes");
   // The content is loaded lazily; observing tabs must not call the plugin here.
   setPluginsBackend(createMemoryPluginsBackend([]));
-  render(<window.component id={groupId} />);
-  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Updated routes", "beans"]);
+  render(<ToolWindowView tw={window} hidden={false} />);
+  await userEvent.click(screen.getByRole("button", { name: "Updated routes" }));
+  expect(screen.getAllByRole("menuitemcheckbox").map((t) => t.textContent)).toEqual(["Updated routes", "beans"]);
 });
 
-it("follows manifest tab reordering on reload", () => {
+it("follows manifest tab reordering on reload", async () => {
   setPluginsBackend(createMemoryPluginsBackend([]));
   const items = [view("routes"), view("beans")];
   syncUiContributions(items, plugins);
   syncUiContributions([...items].reverse(), plugins);
   const window = useContributions.getState().toolWindows.get(groupId)!;
   expect(window.title).toBe("beans");
-  render(<window.component id={groupId} />);
-  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["beans", "routes"]);
+  render(<ToolWindowView tw={window} hidden={false} />);
+  await userEvent.click(screen.getByRole("button", { name: "beans" }));
+  expect(screen.getAllByRole("menuitemcheckbox").map((t) => t.textContent)).toEqual(["beans", "routes"]);
 });
 
 it("does not re-project existing windows when another plugin adds declarations", () => {

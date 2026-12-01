@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerToolWindow } from "./contributions";
 import { installNarrowWindow, NARROW_WINDOW_QUERY } from "./narrowWindow";
-import { isToolWindowVisible, loadToolWindowLayout, resetToolWindowLayout, showToolWindow } from "./toolwindows/store";
+import {
+  focusToolWindow,
+  pendingToolWindowFocus,
+  useToolWindowLayout,
+  isToolWindowVisible,
+  loadToolWindowLayout,
+  resetToolWindowLayout,
+  showToolWindow,
+} from "./toolwindows/store";
 
 const Empty = () => null;
 
@@ -51,6 +59,23 @@ describe("installNarrowWindow", () => {
     expect(isToolWindowVisible("project")).toBe(true);
     dispose();
     expect(media.listeners.size).toBe(0);
+  });
+
+  it("restores side windows without replaying a focus request, while allowing a fresh activation", () => {
+    const media = stubMedia(false);
+    const dispose = installNarrowWindow();
+    focusToolWindow("project");
+    const seq = useToolWindowLayout.getState().focusRequest!.seq;
+    expect(pendingToolWindowFocus("project", seq)).toBe(true);
+    media.set(true);
+    media.set(false);
+    expect(isToolWindowVisible("project")).toBe(true);
+    expect(pendingToolWindowFocus("project", seq)).toBe(false);
+    focusToolWindow("project");
+    const fresh = useToolWindowLayout.getState().focusRequest!.seq;
+    expect(pendingToolWindowFocus("project", seq)).toBe(false);
+    expect(pendingToolWindowFocus("project", fresh)).toBe(true);
+    dispose();
   });
 
   it("collapses at startup in a narrow window and again for the next project", () => {

@@ -1360,7 +1360,7 @@
   flex: 0 1 auto;
   align-items: center;
   min-width: 0;
-  height: 20px;
+  height: 22px;
   gap: 5px;
   overflow: hidden;
 }
@@ -2459,7 +2459,7 @@
 .turnChangesHeader {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 10px 12px;
   background: var(--bg-hover);
   flex-wrap: wrap;
@@ -2471,7 +2471,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   padding: 8px 12px;
   border: 0;

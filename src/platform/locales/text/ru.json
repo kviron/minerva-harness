@@ -8284,7 +8284,6 @@
   "Stylesheets:": "Таблицы стилей:",
   "Sub-agents": "Субагенты",
   "Subagent": "Субагент",
-  "Subagents at work": "Субагенты в работе",
   "Subagents take their instructions from the agent that started them.": "Субагенты получают инструкции от запустившего их агента.",
   "Subject": "Тема",
   "Subject line length": "Длина строки темы",
@@ -10290,5 +10289,8 @@
   "↵ Apply · Esc Keep '{name}'": "↵ Применить · Esc Оставить '{name}'",
   "↵ to finish, Esc to keep the name": "↵ — завершить, Esc — сохранить имя",
   "⌘Enter": "⌘Enter",
-  "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ и ⌥⌫ останавливаются на границах слов в camelCase."
+  "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ и ⌥⌫ останавливаются на границах слов в camelCase.",
+  "View changes": "Просмотреть изменения",
+  "Show {count} more files": "Показать ещё файлов: {count}",
+  "Settings for all projects.": "Настройки для всех проектов."
 }

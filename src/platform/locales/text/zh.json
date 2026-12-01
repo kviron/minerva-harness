@@ -9374,7 +9374,6 @@
   "Sub-agents": "子代理",
   "Subagent": "子 agent",
   "Subagents": "子代理",
-  "Subagents at work": "工作中的子 agent",
   "Subagents take their instructions from the agent that started them.": "子 agent 只接收启动它的 agent 的指令。",
   "Subagents: {count}": "子代理：{count}",
   "Subcommands": "子命令",
@@ -11689,5 +11688,8 @@
   "↵ Apply · Esc Keep '{name}'": "↵ 应用 · Esc 保留 '{name}'",
   "↵ to finish, Esc to keep the name": "按 ↵ 完成，按 Esc 保留名称",
   "⌘Enter": "⌘Enter",
-  "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ 和 ⌥⌫ 会在 camelCase 名称的驼峰处停止。"
+  "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ 和 ⌥⌫ 会在 camelCase 名称的驼峰处停止。",
+  "View changes": "查看更改",
+  "Show {count} more files": "再显示 {count} 个文件",
+  "Settings for all projects.": "适用于所有项目的设置。"
 }

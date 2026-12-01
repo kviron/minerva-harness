@@ -47,6 +47,7 @@ import {
   MAX_SPLIT,
   MIN_SPLIT,
   moveToolWindow,
+  pendingToolWindowFocus,
   placed,
   resetToolWindowPlacements,
   hasStripeButton,
@@ -896,7 +897,7 @@ export function ToolWindowView({
   const Tabs = tw.headerContent;
 
   useEffect(() => {
-    if (!focusRequest || focusRequest.id !== tw.id || hidden) return;
+    if (!focusRequest || hidden || !pendingToolWindowFocus(tw.id, focusRequest.seq)) return;
     let observer: MutationObserver | null = null;
     let timer = 0;
     const stop = () => {
@@ -905,6 +906,7 @@ export function ToolWindowView({
       window.clearTimeout(timer);
     };
     const raf = requestAnimationFrame(() => {
+      if (!pendingToolWindowFocus(tw.id, focusRequest.seq)) return;
       const root = ref.current;
       if (!root) return;
       const body = root.querySelector<HTMLElement>("[data-toolwindow-body]");

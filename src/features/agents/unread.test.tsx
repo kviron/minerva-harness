@@ -170,8 +170,10 @@ describe("in-flight change reads", () => {
       }
       reply.resolve({ status: "ok", data: [] });
       await Promise.all([first, next]);
-      expect(reads).toHaveBeenCalledTimes(1);
+      expect(reads).toHaveBeenCalledTimes(2);
       expect(useAgents.getState().changes.has("one")).toBe(false);
+      expect(useAgents.getState().turnChanges.has("one")).toBe(false);
+      expect(reads.mock.calls.map(([, view]) => view)).toEqual([null, "lastTurn"]);
       await refreshChanges("one");
       expect(useAgents.getState().changes.has("one")).toBe(true);
     },
@@ -184,10 +186,10 @@ describe("in-flight change reads", () => {
     const abandoned = refreshChanges("one");
     emit({ type: "task", task: task("one", "archived") });
     const reopened = refreshChanges("one");
-    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveBeenCalledTimes(2);
     stale.resolve({ status: "ok", data: [] });
     await Promise.all([first, abandoned, reopened]);
-    expect(reads).toHaveBeenCalledTimes(2);
+    expect(reads).toHaveBeenCalledTimes(4);
     expect(useAgents.getState().changes.has("one")).toBe(true);
   });
 });

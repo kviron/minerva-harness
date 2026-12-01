@@ -737,8 +737,10 @@ async fn archiving_a_task_keeps_the_permission_answer_that_is_settling() {
     mgr.subscribe_as(
         "",
         Arc::new(move |event| {
-            if let AgentEvent::Entry { task, entry: AgentEntry::Permission { id, chosen: None, .. }, .. } = event {
-                let _ = published.send((task, id));
+            if let AgentEvent::Entry { task, entry, .. } = event {
+                if let AgentEntry::Permission { id, chosen: None, .. } = *entry {
+                    let _ = published.send((task, id));
+                }
             }
         }),
     );

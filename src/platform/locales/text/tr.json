@@ -8898,5 +8898,8 @@
   "Create Library": "Kitaplık Oluştur",
   "Library name": "Kitaplık adı",
   "Library name cannot be empty.": "Kitaplık adı boş olamaz.",
-  "A library with this name already exists.": "Bu ada sahip bir kitaplık zaten var."
+  "A library with this name already exists.": "Bu ada sahip bir kitaplık zaten var.",
+  "View changes": "Değişiklikleri görüntüle",
+  "Show {count} more files": "{count} dosya daha göster",
+  "Settings for all projects.": "Tüm projeler için ayarlar."
 }

@@ -572,6 +572,11 @@ let lastUsed: string | null = null;
  */
 let servedFocusSeq = 0;
 
+export function pendingToolWindowFocus(id: string, seq: number): boolean {
+  const request = useToolWindowLayout.getState().focusRequest;
+  return request?.id === id && request.seq === seq && seq !== servedFocusSeq;
+}
+
 export function lastUsedToolWindow(): string | null {
   return lastUsed && anchorOf(lastUsed) ? lastUsed : null;
 }
@@ -755,6 +760,9 @@ export function collapseSidesForNarrowWindow() {
     visible[slot] = null;
   }
   const hadFocus = !!s.focused && shown.some((slot) => s.visible[slot] === s.focused);
+  // Restoring the layout after a resize must not replay a hidden window's old focus request.
+  if (s.focusRequest && shown.some((slot) => s.visible[slot] === s.focusRequest?.id))
+    servedFocusSeq = s.focusRequest.seq;
   update({
     narrowStash: stash,
     visible,

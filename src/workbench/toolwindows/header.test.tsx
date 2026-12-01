@@ -52,7 +52,7 @@ afterEach(() => disposers.forEach((d) => d()));
 
 const header = (id: string) => document.querySelector<HTMLElement>(`[data-toolwindow="${id}"] header`)!;
 
-it("hides the saved bottom dock in Agent and restores it in Development", () => {
+it("keeps the saved bottom dock when primary content has no workspace host", () => {
   showToolWindow("run");
   render(<ToolWindowLayout editor={<input aria-label="Editor draft" defaultValue="Keep me" />} />);
   const editor = screen.getByRole("textbox", { name: "Editor draft" });
@@ -65,20 +65,21 @@ it("hides the saved bottom dock in Agent and restores it in Development", () => 
   );
   expect(screen.getByRole("navigation", { name: "Agent navigation" })).toBeVisible();
   expect(editor).not.toBeVisible();
-  expect(screen.queryByRole("region", { name: "Run" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Run" })).toBeVisible();
   act(() => useWorkbenchChrome.setState({ primary: null }));
   expect(screen.getByRole("region", { name: "Run" })).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Editor draft" })).toBe(editor);
   expect(screen.getByRole("textbox", { name: "Editor draft" })).toHaveValue("Keep me");
 });
 
-it("reveals the folded workspace for a tool moved to a side", () => {
+it("keeps side tools visible without a workspace host", () => {
   moveToolWindow("run", "right");
   showToolWindow("run");
   useWorkbenchChrome.setState({ primary: Empty });
   render(<ToolWindowLayout editor={<input aria-label="Editor" />} />);
-  expect(isToolWindowVisible("run")).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "Run" }));
+  expect(isToolWindowVisible("run")).toBe(true);
+  expect(screen.getByRole("textbox", { name: "Editor", hidden: true })).not.toBeVisible();
+  act(() => useWorkbenchChrome.setState({ primary: null }));
   expect(screen.getByRole("region", { name: "Run" })).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Editor" })).toBeVisible();
 });

@@ -1,0 +1,5 @@
+# Plugin source fingerprints must match Linux CI and Windows checkouts.
+plugins/official/** text=auto eol=lf
+crates/ide-plugin/tests/fixtures/** text=auto eol=lf
+sdk/rust/openidea-plugin/** text=auto eol=lf
+wit/** text=auto eol=lf

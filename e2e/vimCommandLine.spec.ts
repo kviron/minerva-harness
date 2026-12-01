@@ -30,6 +30,9 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("openidea.vim.v1", JSON.stringify({ enabled: true, handlers: {} })),
   );
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await expect(page.getByRole("tree", { name: "Project" })).toBeVisible();
   await stubDesktop(page);
   await page.evaluate(async (path) => {
