@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "oeUserLogin": {
+      "type": "string",
+      "title": "Логин пользователя OE",
+      "default": ""
+    },
+    "oednLogin": {
+      "type": "string",
+      "title": "Логин OEDN",
+      "description": "Если поле пустое, используется логин OE. Пароль общий для OE и OEDN.",
+      "default": ""
+    }
+  }
+}

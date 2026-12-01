@@ -80,6 +80,8 @@ export interface ToolWindowContribution {
    * of `headerMenu`'s.
    */
   titleMenu?: (id: string) => { label: string; items: MenuItem[] };
+  /** Gives the active content a slot beside the window's header actions. */
+  contentHeaderActions?: boolean;
   /** Badge (e.g. problem count) shown on the stripe button. */
   useBadge?: () => number | string | null;
   /** Only shown when a project is open (default true). */

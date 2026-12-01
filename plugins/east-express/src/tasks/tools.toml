@@ -1,0 +1,6 @@
+[[tools]]
+name = "list_tasks"
+description = "Read up to 20 production task summaries from the configured East Express tasks MCP. Results are cached briefly. Set refresh to true to request fresh data."
+inputSchema = "schemas/mcp/tasks/list-tasks.json"
+readOnly = true
+destructive = false

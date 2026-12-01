@@ -46,6 +46,7 @@ export interface PathLink {
   /** 0-based line and column, when the text names them. */
   line?: number;
   col?: number;
+  anchor?: string;
 }
 
 const PATH = /^(?:\.\/)?([\w.@-]+(?:\/[\w.@-]+)*\.[A-Za-z][A-Za-z0-9]*)(?::(\d+)(?::(\d+))?|#L(\d+))?$/;
@@ -53,9 +54,13 @@ const PATH = /^(?:\.\/)?([\w.@-]+(?:\/[\w.@-]+)*\.[A-Za-z][A-Za-z0-9]*)(?::(\d+)
 /** Explicit Markdown links can also name files with spaces or non-ASCII names. */
 export function fileHref(href: string, cwd: string): PathLink | null {
   if (!href || href.startsWith("#")) return null;
+  const hash = href.indexOf("#");
+  const heading = hash >= 0 && !/^L\d+$/.test(href.slice(hash + 1));
+  let anchor: string | undefined;
   let decoded: string;
   try {
-    decoded = decodeURIComponent(href);
+    decoded = decodeURIComponent(heading ? href.slice(0, hash) : href);
+    if (heading) anchor = decodeURIComponent(href.slice(hash + 1));
   } catch {
     return null;
   }
@@ -70,7 +75,7 @@ export function fileHref(href: string, cwd: string): PathLink | null {
       ? match[1]
       : `${cwd.replace(/\/$/, "")}/${match[1]}`;
   if (opensOtherShare(path, match[1], cwd)) return null;
-  const link: PathLink = { path };
+  const link: PathLink = { path, ...(anchor ? { anchor } : {}) };
   const line = match[2] ?? match[4];
   if (line) link.line = Math.max(0, Number(line) - 1);
   if (match[3]) link.col = Math.max(0, Number(match[3]) - 1);

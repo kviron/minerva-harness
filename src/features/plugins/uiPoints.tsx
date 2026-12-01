@@ -480,7 +480,14 @@ function projectView(pluginId: string, decl: ViewDecl, index: number): () => voi
             header={decl.header === "none" ? "none" : "default"}
           />
         ) : (
-          <PluginView pluginId={pluginId} view={decl.id} detail={decl.detail} label={decl.title} itemMenu={itemMenu} />
+          <PluginView
+            pluginId={pluginId}
+            view={decl.id}
+            detail={decl.detail}
+            label={decl.title}
+            itemMenu={itemMenu}
+            refreshInHeader={Boolean(decl.group)}
+          />
         ),
       index,
     );

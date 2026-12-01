@@ -114,6 +114,15 @@ fn has_choice(option: &Value, value: &Value) -> bool {
     option["options"].as_array().into_iter().flatten().any(|choice| &choice["value"] == value)
 }
 
+fn transcript_part_update(run: &str, index: usize, thought: bool, text: &str) -> Value {
+    json!({
+        "sessionUpdate": "openidea_minerva_transcript_part",
+        "partId": format!("{run}:{index}:{thought}"),
+        "thought": thought,
+        "text": text,
+    })
+}
+
 impl Engine {
     fn update(&self, session: &str, update: Value) -> Result<(), String> {
         self.client
@@ -506,26 +515,24 @@ impl Engine {
         request.parent_id = baseline.messages.last().map(|m| m.id.clone());
         runtime.start_native_api_run(request, checkout_lease).await?;
         let mut last_measure = None;
-        let mut rendered = HashMap::<usize, String>::new();
+        let mut rendered = HashMap::<(usize, bool), String>::new();
         let mut tools = HashMap::<String, Value>::new();
         loop {
             if active.cancelled.load(Ordering::Acquire) {
                 let _ = runtime.cancel_run(id, run);
             }
             let snapshot = runtime.get_run(id, run)?;
+            let mut next_rendered = HashMap::new();
             for (index, part) in snapshot.parts.iter().enumerate() {
                 match part.kind.as_str() {
                     "text" | "reasoning" => {
                         let text = part.data["text"].as_str().unwrap_or_default();
-                        let previous = rendered.entry(index).or_default();
-                        if !text.starts_with(previous.as_str()) {
-                            return Err("Non-append stream update".into());
+                        let thought = part.kind == "reasoning";
+                        let key = (index, thought);
+                        if rendered.remove(&key).as_deref().unwrap_or_default() != text {
+                            self.update(id, transcript_part_update(run, index, thought, text))?;
                         }
-                        let suffix = &text[previous.len()..];
-                        if !suffix.is_empty() {
-                            self.update(id,json!({"sessionUpdate":if part.kind=="text" {"agent_message_chunk"}else{"agent_thought_chunk"},"content":{"type":"text","text":suffix}}))?;
-                            *previous = text.into();
-                        }
+                        next_rendered.insert(key, text.to_owned());
                     }
                     "tool-call" => {
                         let call = &part.data;
@@ -546,6 +553,10 @@ impl Engine {
                     _ => {}
                 }
             }
+            for ((index, thought), _) in rendered.drain() {
+                self.update(id, transcript_part_update(run, index, thought, ""))?;
+            }
+            rendered = next_rendered;
             if let Some(report) = runtime.plugins.harness.context.last_request(id)?
                 && report.head == run
                 && last_measure.as_ref() != Some(&report)

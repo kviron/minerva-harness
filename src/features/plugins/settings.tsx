@@ -34,9 +34,13 @@ interface SettingsPage {
   title: string;
   properties: SettingSchema[];
   actions?: SettingsAction[];
+  global?: boolean;
+  showSecrets?: boolean;
+  secretNames?: string[] | null;
 }
 export interface SettingsDecl {
   title: string;
+  root?: boolean;
   properties: SettingSchema[];
   pages?: SettingsPage[];
 }
@@ -382,14 +386,16 @@ function PageAction({ pluginId, action }: { pluginId: string; action: SettingsAc
   const lock = useRef(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
   const run = async () => {
     if (lock.current) return;
     lock.current = true;
     setRunning(true);
     setError(null);
+    setResult(null);
     try {
       if (!(await form.apply())) throw new Error(tx`Could not apply settings.`);
-      await pluginsBackend().runCommand(pluginId, action.command, null, null, [], form.scope);
+      setResult(await pluginsBackend().runCommand(pluginId, action.command, null, null, [], form.scope));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -400,8 +406,18 @@ function PageAction({ pluginId, action }: { pluginId: string; action: SettingsAc
   return (
     <div>
       <Button disabled={running} onClick={() => void run()}>
-        <>{action.title}</>
+        {action.title}
       </Button>
+      {running && (
+        <p role="status">
+          <T>Running…</T>
+        </p>
+      )}
+      {result && (
+        <p role="status" className={styles.actionResult}>
+          {result}
+        </p>
+      )}
       {error && (
         <p role="alert" className={styles.error}>
           {error}
@@ -411,7 +427,11 @@ function PageAction({ pluginId, action }: { pluginId: string; action: SettingsAc
   );
 }
 
-function settingsPage(pluginId: string, page: Pick<SettingsPage, "properties" | "actions">) {
+function settingsPage(
+  pluginId: string,
+  page: Pick<SettingsPage, "properties" | "actions" | "global">,
+  secrets: boolean | string[] = true,
+) {
   return function PluginSettingsPage() {
     const groups = new Map<string, SettingSchema[]>();
     for (const s of page.properties) {
@@ -422,7 +442,7 @@ function settingsPage(pluginId: string, page: Pick<SettingsPage, "properties" | 
     return (
       <div className={`${styles.page} ${page.properties.some((s) => s.type === "array") ? "" : styles.scalars}`}>
         <p className={styles.description}>
-          <T>Settings of the plugin; projects can override them.</T>
+          {page.global ? <T>Settings for all projects.</T> : <T>Settings of the plugin; projects can override them.</T>}
         </p>
         {[...groups].map(([title, properties]) => (
           <section key={title} className={styles.group}>
@@ -444,7 +464,7 @@ function settingsPage(pluginId: string, page: Pick<SettingsPage, "properties" | 
             </div>
           </>
         )}
-        <PluginSecrets pluginId={pluginId} />
+        {secrets && <PluginSecrets pluginId={pluginId} names={Array.isArray(secrets) ? secrets : undefined} />}
       </div>
     );
   };
@@ -468,13 +488,18 @@ function keywords(page: Pick<SettingsPage, "properties" | "actions">): string[] 
  * field per secret, which is where users look for an API key. The plugin
  * details page lists the same fields.
  */
-function PluginSecrets({ pluginId }: { pluginId: string }) {
+function PluginSecrets({ pluginId, names }: { pluginId: string; names?: string[] }) {
   const ui = usePlugins((s) => s.ui);
   const catalogs = usePluginCatalogs((s) => s.catalogs);
   const plugin = usePlugins((s) => s.plugins.find((p) => p.id === pluginId));
   const items = useMemo(
-    () => (plugin ? itemsOf<SecretDecl>(localizeContributions(ui, catalogs), "secrets", pluginId) : []),
-    [ui, catalogs, pluginId, plugin],
+    () =>
+      plugin
+        ? itemsOf<SecretDecl>(localizeContributions(ui, catalogs), "secrets", pluginId).filter(
+            ({ decl }) => !names || names.includes(decl.name),
+          )
+        : [],
+    [ui, catalogs, pluginId, plugin, names],
   );
   if (!plugin || !items.length) return null;
   return (
@@ -482,14 +507,17 @@ function PluginSecrets({ pluginId }: { pluginId: string }) {
       <h3>
         <T>Secrets</T>
       </h3>
-      <SecretsDetails plugin={plugin} items={items} />
+      <SecretsDetails plugin={plugin} items={items} layout="form" />
     </section>
   );
 }
 
 export function projectSettings(pluginId: string, decl: SettingsDecl): () => void {
-  const id = pluginSettingsPageId(pluginId);
+  const id = decl.root
+    ? `plugin:${encodeURIComponent(pluginId).replaceAll(".", "%2E")}`
+    : pluginSettingsPageId(pluginId);
   const pages = decl.pages ?? [];
+  const hasSecretsPage = pages.some((p) => p.showSecrets || p.secretNames != null);
   return registerSettingsPages([
     {
       id,
@@ -501,9 +529,9 @@ export function projectSettings(pluginId: string, decl: SettingsDecl): () => voi
     ...pages.map((p) => ({
       id: `${id}.settings:${p.id}`,
       title: p.title,
-      projectScope: true,
+      projectScope: !p.global,
       keywords: [pluginId, decl.title, ...keywords(p)],
-      component: settingsPage(pluginId, p),
+      component: settingsPage(pluginId, p, p.secretNames ?? (!hasSecretsPage || p.showSecrets === true)),
     })),
   ]);
 }

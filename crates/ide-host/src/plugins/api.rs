@@ -330,6 +330,25 @@ fn redirect_capability(from: &reqwest::Url, to: &reqwest::Url) -> Result<Capabil
     }
 }
 
+fn headers_content_type_is_form(headers: &[(String, String)]) -> bool {
+    headers.iter().any(|(name, value)| {
+        name.eq_ignore_ascii_case("content-type")
+            && value
+                .split(';')
+                .next()
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("application/x-www-form-urlencoded"))
+    })
+}
+
+fn fill_form_secrets(body: &[u8], lookup: impl Fn(&str) -> Option<String>) -> Result<String, HostError> {
+    let mut form = url::form_urlencoded::Serializer::new(String::new());
+    for (key, value) in url::form_urlencoded::parse(body) {
+        let value = fill_secrets(&value, &lookup)?;
+        form.append_pair(&key, &value);
+    }
+    Ok(form.finish())
+}
+
 /// Replaces `{{secret:<name>}}` in `value` with the plugin's secrets.
 fn fill_secrets(value: &str, lookup: impl Fn(&str) -> Option<String>) -> Result<String, HostError> {
     let mut out = String::with_capacity(value.len());
@@ -2804,8 +2823,17 @@ impl HostApi for PluginApi {
     fn fetch(&self, request: HttpRequest, cancel: &CancellationToken) -> Result<HttpResponse, HostError> {
         let secrets = self.shared.secrets.read().clone();
         let id = self.id().to_owned();
+        // Form secrets are encoded as individual values; never interpolate raw credentials into a body.
+        let form_secrets =
+            request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("X-OpenIDEA-Form-Secrets") && v == "1");
+        let manual_redirect =
+            request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("X-OpenIDEA-Redirect") && v == "manual");
         let mut headers = reqwest::header::HeaderMap::new();
         for (name, value) in &request.headers {
+            if name.eq_ignore_ascii_case("X-OpenIDEA-Form-Secrets") || name.eq_ignore_ascii_case("X-OpenIDEA-Redirect")
+            {
+                continue;
+            }
             let value = fill_secrets(value, |n| secrets.get(&id, n))?;
             let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
                 .map_err(|e| HostError::Invalid(format!("header {name:?}: {e}")))?;
@@ -2818,6 +2846,9 @@ impl HostApi for PluginApi {
             .map_err(|_| HostError::Invalid(format!("method {:?}", request.method)))?;
         let grants = request.grants.clone();
         let policy = reqwest::redirect::Policy::custom(move |attempt| {
+            if manual_redirect {
+                return attempt.stop();
+            }
             if attempt.previous().len() >= 10 {
                 return attempt.error("too many redirects");
             }
@@ -2835,6 +2866,12 @@ impl HostApi for PluginApi {
             .map_err(|e| HostError::Failed(e.message))?;
         let builder = client.request(method, &request.url).headers(headers).timeout(request.timeout);
         let builder = match request.body {
+            Some(body) if form_secrets => {
+                if !headers_content_type_is_form(&request.headers) {
+                    return Err(HostError::Invalid("Form secrets require application/x-www-form-urlencoded".into()));
+                }
+                builder.body(fill_form_secrets(&body, |n| secrets.get(&id, n))?)
+            }
             Some(body) => builder.body(body),
             None => builder,
         };
@@ -3540,13 +3577,17 @@ impl HostApi for PluginApi {
     }
 
     fn setting(&self, root: Option<&Path>, key: &str) -> Option<String> {
-        let schema: Vec<super::ui_points::SettingSchema> = self
-            .shared
-            .ui
-            .items(super::ui_points::SETTINGS, Some(self.id()))
-            .into_iter()
-            .find_map(|i| serde_json::from_value(i.decl.get("properties")?.clone()).ok())?;
+        let declaration = self.shared.ui.items(super::ui_points::SETTINGS, Some(self.id())).into_iter().next()?.decl;
+        let schema: Vec<super::ui_points::SettingSchema> =
+            serde_json::from_value(declaration.get("properties")?.clone()).ok()?;
         let setting = schema.into_iter().find(|s| s.key == key)?;
+        let global = declaration["pages"].as_array().is_some_and(|pages| {
+            pages.iter().any(|page| {
+                page["global"].as_bool() == Some(true)
+                    && page["properties"].as_array().is_some_and(|props| props.iter().any(|p| p["key"] == key))
+            })
+        });
+        let root = if global { None } else { root };
         let user = self.shared.workspace().map(|w| w.plugin_settings(self.id(), root)).unwrap_or_default();
         let value = user.get(key).filter(|v| setting.accepts(v)).cloned().unwrap_or(setting.default);
         serde_json::to_string(&value).ok()
@@ -4971,6 +5012,17 @@ mod tests {
             matches!(api.approved_program("lint"), Err(HostError::Denied(e)) if e.contains("changed since it was approved"))
         );
     }
+    #[test]
+    fn form_secret_values_are_encoded_without_injecting_fields() {
+        let encoded = fill_form_secrets(b"u=user&p=%7B%7Bsecret%3Apassword%7D%7D", |name| {
+            (name == "password").then(|| "a&admin=true+% пароль".into())
+        })
+        .unwrap();
+        let pairs: Vec<_> = url::form_urlencoded::parse(encoded.as_bytes()).into_owned().collect();
+        assert_eq!(pairs, vec![("u".into(), "user".into()), ("p".into(), "a&admin=true+% пароль".into())]);
+        assert!(fill_form_secrets(b"p=%7B%7Bsecret%3Amissing%7D%7D", |_| None).is_err());
+    }
+
     #[test]
     fn redirects_check_grants_before_connecting_and_downgrades_require_http() {
         assert_eq!(

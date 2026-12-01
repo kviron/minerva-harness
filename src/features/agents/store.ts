@@ -1027,10 +1027,7 @@ export function refreshChanges(task: string): Promise<void> {
       if (!stillWanted()) return;
       cancelScheduledChanges(task); // This read covers notifications still waiting on the timer.
       // The session summary needs the whole task even when the pane shows just its last turn.
-      await Promise.all([
-        refreshTaskChanges(task, stillWanted),
-        useChangesOptions.getState().scope === "turn" && refreshTurnChanges(task, stillWanted),
-      ]);
+      await Promise.all([refreshTaskChanges(task, stillWanted), refreshTurnChanges(task, stillWanted)]);
     } finally {
       if (changeRefreshes.get(task) === pass) changeRefreshes.delete(task);
     }

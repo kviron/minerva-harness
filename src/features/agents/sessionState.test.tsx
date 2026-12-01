@@ -3123,7 +3123,8 @@ describe("changes refresh", () => {
     let revision = 0;
     let active = 0;
     let peak = 0;
-    const reads = vi.spyOn(commands, "agentChanges").mockImplementation(async () => {
+    const reads = vi.spyOn(commands, "agentChanges").mockImplementation(async (_task, view) => {
+      if (view === "lastTurn") return { status: "ok", data: [] };
       const added = revision;
       peak = Math.max(peak, ++active);
       // The oldest snapshot arrives last if the reads overlap.
@@ -3142,13 +3143,18 @@ describe("changes refresh", () => {
     }
     await vi.runAllTimersAsync();
     const finalRevision = useAgents.getState().changes.get("A")?.[0]?.added;
-    expect({ starts: reads.mock.calls.length, peak, finalRevision }).toEqual({ starts: 2, peak: 1, finalRevision: 6 });
+    expect({ starts: reads.mock.calls.filter(([, view]) => view !== "lastTurn").length, peak, finalRevision }).toEqual({
+      starts: 2,
+      peak: 1,
+      finalRevision: 6,
+    });
   });
 
   it("accept and rollback await their trailing read, not an earlier read or the next burst", async () => {
     vi.useFakeTimers();
     useAgents.setState({ docked: "A" });
-    const reads = vi.spyOn(commands, "agentChanges").mockImplementation(async () => {
+    const reads = vi.spyOn(commands, "agentChanges").mockImplementation(async (_task, view) => {
+      if (view === "lastTurn") return { status: "ok", data: [] };
       const data = backend.changes;
       await new Promise((done) => setTimeout(done, 1000));
       return { status: "ok", data };
@@ -3159,7 +3165,7 @@ describe("changes refresh", () => {
     void acceptChanges("A", null).then(accepted);
     void rollbackChanges("A", null).then(rolledBack);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(reads).toHaveBeenCalledTimes(2);
+    expect(reads.mock.calls.filter(([, view]) => view !== "lastTurn")).toHaveLength(2);
     expect(accepted).not.toHaveBeenCalled();
     expect(rolledBack).not.toHaveBeenCalled();
 
@@ -3168,7 +3174,7 @@ describe("changes refresh", () => {
     ];
     scheduleChanges("A"); // Fresh demand during the trailing read needs another pass.
     await vi.advanceTimersByTimeAsync(1000);
-    expect(reads).toHaveBeenCalledTimes(3);
+    expect(reads.mock.calls.filter(([, view]) => view !== "lastTurn")).toHaveLength(3);
     expect(accepted).toHaveBeenCalledOnce();
     expect(rolledBack).toHaveBeenCalledOnce();
     await vi.runAllTimersAsync();
@@ -3191,6 +3197,7 @@ describe("changes refresh", () => {
     expect(flat.mock.calls).toEqual([
       ["A", "lastTurn"],
       ["B", null],
+      ["B", "lastTurn"],
     ]);
     expect(useAgents.getState().changes.has("B")).toBe(true);
 
@@ -3198,7 +3205,10 @@ describe("changes refresh", () => {
     lastTurn.resolve({ status: "ok", data: [] });
     await Promise.all([first, next]);
     await vi.runAllTimersAsync();
-    expect(flat.mock.calls.slice(2)).toEqual([["A", null]]);
+    expect(flat.mock.calls.slice(3)).toEqual([
+      ["A", null],
+      ["A", "lastTurn"],
+    ]);
     expect(useAgents.getState().changes.has("A")).toBe(true);
     expect(useAgents.getState().turnChanges.has("A")).toBe(true);
     expect(useAgents.getState().groupedChanges.has("A")).toBe(true);

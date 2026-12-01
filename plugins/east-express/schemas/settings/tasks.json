@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "tasksMcpEndpoint": {
+      "type": "string",
+      "title": "Эндпоинт MCP задач",
+      "default": "https://mcp.oe-it.ru/proxy/"
+    }
+  }
+}

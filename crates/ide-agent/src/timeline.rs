@@ -20,6 +20,7 @@ pub(crate) struct Timeline {
     cards: HashMap<String, usize>,
     /// Session messages, by message id.
     messages: HashMap<String, usize>,
+    minerva_parts: HashMap<String, usize>,
 }
 
 /// What a `session/update` changed in the timeline.
@@ -107,6 +108,33 @@ impl Timeline {
                     questions,
                     chosen: picked.map(str::to_owned),
                 });
+                out.changed.push(index);
+            }
+            "openidea_minerva_transcript_part" => {
+                let (Some(id), Some(text)) = (update["partId"].as_str(), update["text"].as_str()) else {
+                    return out;
+                };
+                let index = if let Some(&index) = self.minerva_parts.get(id) {
+                    match &mut self.entries[index] {
+                        AgentEntry::Message { text: current, .. } | AgentEntry::Thought { text: current, .. } => {
+                            *current = text.to_owned();
+                        }
+                        _ => return out,
+                    }
+                    index
+                } else {
+                    if text.is_empty() {
+                        return out;
+                    }
+                    let entry = if update["thought"] == true {
+                        AgentEntry::Thought { text: text.to_owned(), started_ms: Some(crate::now_ms()) }
+                    } else {
+                        AgentEntry::Message { incoming: false, text: text.to_owned() }
+                    };
+                    let index = self.push(entry);
+                    self.minerva_parts.insert(id.to_owned(), index);
+                    index
+                };
                 out.changed.push(index);
             }
             "agent_message_chunk" | "agent_thought_chunk" => {
@@ -651,6 +679,25 @@ mod tests {
             t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": id, "status": "completed"}));
         }
         assert_eq!((images(&t, 0), images(&t, 1)), (1, 0));
+    }
+
+    #[test]
+    fn minerva_can_revise_streamed_parts_in_place() {
+        let mut timeline = Timeline::default();
+        let part = |id: &str, thought: bool, text: &str| {
+            json!({
+                "sessionUpdate": "openidea_minerva_transcript_part",
+                "partId": id, "thought": thought, "text": text,
+            })
+        };
+        assert_eq!(timeline.apply(&part("reasoning", true, "Draft thought")).changed, vec![0]);
+        assert_eq!(timeline.apply(&part("answer", false, "Draft answer")).changed, vec![1]);
+        assert_eq!(timeline.apply(&part("reasoning", true, "")).changed, vec![0]);
+        assert_eq!(timeline.apply(&part("answer", false, "Final answer")).changed, vec![1]);
+        assert!(matches!(&timeline.entries[..], [
+            AgentEntry::Thought { text: thought, .. },
+            AgentEntry::Message { text: answer, .. }
+        ] if thought.is_empty() && answer == "Final answer"));
     }
 
     #[test]

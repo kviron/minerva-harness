@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "operationId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": ["operationId"]
+}

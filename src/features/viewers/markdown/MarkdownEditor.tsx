@@ -106,7 +106,7 @@ function imageUrl(path: string): Promise<string> {
  * edits included) or else the file on disk; undefined when the file is not Markdown, cannot be
  * read or has no such heading.
  */
-async function anchorLine(path: string, anchor: string): Promise<number | undefined> {
+export async function anchorLine(path: string, anchor: string): Promise<number | undefined> {
   if (!isMarkdownPath(path, "source")) return undefined;
   const open = editorsFor(path)[0];
   const text = open ? open.view.state.doc.toString() : await call(commands.fsReadText(path)).catch(() => null);

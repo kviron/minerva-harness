@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefCallback,
   type RefObject,
 } from "react";
 import clsx from "clsx";
@@ -622,8 +623,13 @@ const noTitleMenu = (): { label: string; items: MenuItem[] } | null => null;
 const ToolWindowFrame = createContext<{
   tw: ToolWindowContribution;
   setOwnHeader: (own: boolean) => void;
+  headerActionsTarget: HTMLDivElement | null;
   editor?: boolean;
 } | null>(null);
+
+export function useToolWindowHeaderActionsTarget() {
+  return useContext(ToolWindowFrame)?.headerActionsTarget ?? null;
+}
 
 /**
  * Takes the header over from the tool window while `own` is true: its content
@@ -684,7 +690,15 @@ export function ToolWindowCornerActions({ className }: { className?: string }) {
   return <ToolWindowActionsBar tw={tw} className={className} />;
 }
 
-function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; className?: string }) {
+function ToolWindowActionsBar({
+  tw,
+  className,
+  actionsTargetRef,
+}: {
+  tw: ToolWindowContribution;
+  className?: string;
+  actionsTargetRef?: RefCallback<HTMLDivElement>;
+}) {
   const inEditor = useContext(ToolWindowFrame)?.editor;
   const maximized = useToolWindowLayout((s) => s.maximized === tw.anchor);
   const viewMode = useToolWindowLayout((s) => viewModeOf(tw.id, s.viewModes));
@@ -718,6 +732,7 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
   return (
     <>
       <div className={clsx(styles.headerActions, className)}>
+        {actionsTargetRef && <div ref={actionsTargetRef} className={styles.headerContributedActions} />}
         {Actions && (
           <div className={styles.headerContributedActions}>
             <Actions id={tw.id} />
@@ -763,11 +778,13 @@ function HeaderRow({
   title,
   actions,
   children,
+  actionsTargetRef,
 }: {
   tw: ToolWindowContribution;
   title: boolean;
   actions: boolean;
   children?: ReactNode;
+  actionsTargetRef?: RefCallback<HTMLDivElement>;
 }) {
   const inEditor = useContext(ToolWindowFrame)?.editor;
   const [titleOpen, setTitleOpen] = useState(false);
@@ -782,7 +799,7 @@ function HeaderRow({
   const titleMenu = useTitleMenu(tw.id);
   const titleItems = titleMenu?.items ?? (tw.plainTitle ? [] : own);
   const windowTitle = toolWindowTitle(tw);
-  const titleLabel = titleMenu ? tx(titleMenu.label) : windowTitle;
+  const titleLabel = titleMenu?.label ? (tw.verbatim ? titleMenu.label : tx(titleMenu.label)) : windowTitle;
 
   return (
     <header
@@ -825,12 +842,12 @@ function HeaderRow({
           />
         </>
       ) : (
-        <span className={clsx(styles.title, styles.titlePlain)} title={windowTitle}>
-          {windowTitle}
+        <span className={clsx(styles.title, styles.titlePlain)} title={titleLabel}>
+          {titleLabel}
         </span>
       )}
       {children && <div className={clsx(styles.headerContent, !showTitle && styles.headerContentOnly)}>{children}</div>}
-      {actions && <ToolWindowActionsBar tw={tw} />}
+      {actions && <ToolWindowActionsBar tw={tw} actionsTargetRef={actionsTargetRef} />}
     </header>
   );
 }
@@ -853,7 +870,11 @@ export function ToolWindowView({
   const ref = useRef<HTMLElement>(null);
   const focusRequest = useToolWindowLayout((s) => s.focusRequest);
   const [ownHeader, setOwnHeader] = useState(false);
-  const frame = useMemo(() => ({ tw, setOwnHeader, editor: inEditor }), [tw, inEditor]);
+  const [headerActionsTarget, setHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
+  const frame = useMemo(
+    () => ({ tw, setOwnHeader, editor: inEditor, headerActionsTarget }),
+    [tw, inEditor, headerActionsTarget],
+  );
   const primary = useWorkbenchChrome((s) => !!s.primary);
   const hosted = useEditorToolHosts((s) => s.ids.has(tw.id));
   useLayoutEffect(() => {
@@ -950,7 +971,12 @@ export function ToolWindowView({
         }}
       >
         {!ownHeader && (
-          <HeaderRow tw={tw} title actions>
+          <HeaderRow
+            tw={tw}
+            title
+            actions
+            actionsTargetRef={tw.contentHeaderActions ? setHeaderActionsTarget : undefined}
+          >
             {Tabs && (
               <TabStripRegistry.Provider value={tabRegistry}>
                 <Tabs id={tw.id} />

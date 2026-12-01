@@ -6,6 +6,7 @@ import { setLocale, tx } from "@/platform/i18n";
 import { setContext, useContextKeys } from "@/platform/context";
 import { provideToolWindowService, useContributions } from "@/workbench/contributions";
 import { loadToolWindowLayout, moveToolWindow, resetToolWindowLayout, slotOfId } from "@/workbench/toolwindows/store";
+import { ToolWindowView } from "@/workbench/toolwindows/ToolWindows";
 import { registerWindowView, revealWindowView, type WindowView } from "../views/viewWindows";
 
 const disposers: (() => void)[] = [];
@@ -27,6 +28,16 @@ function add(pluginId: string, decl: Partial<WindowView> & Pick<WindowView, "id"
   );
   disposers.push(registration.dispose);
   return { ...registration, mount };
+}
+
+async function openViewMenu() {
+  const trigger = document.querySelector<HTMLButtonElement>('[data-toolwindow] header button[aria-haspopup="menu"]')!;
+  await userEvent.click(trigger);
+}
+
+async function selectView(label: string) {
+  await openViewMenu();
+  await userEvent.click(screen.getByRole("menuitemcheckbox", { name: label }));
 }
 
 beforeEach(() => {
@@ -52,11 +63,15 @@ it("collects one plugin's views in declaration order and renders only the select
   expect([...useContributions.getState().toolWindows.keys()].filter((k) => k.startsWith("plugin.spring"))).toEqual([
     id,
   ]);
-  render(<window.component id={id} />);
-  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Routes", "Beans"]);
+  render(<ToolWindowView tw={window} hidden={false} />);
+  expect(screen.getByRole("button", { name: "Routes" })).toBeVisible();
+  expect(screen.queryByRole("tablist")).toBeNull();
   expect(first.mount).toHaveBeenCalledOnce();
   expect(second.mount).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("tab", { name: "Beans" }));
+  await openViewMenu();
+  expect(screen.getByRole("menuitemcheckbox", { name: "Routes" })).toHaveAttribute("aria-checked", "true");
+  await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Beans" }));
+  expect(screen.getByRole("button", { name: "Beans" })).toBeVisible();
   expect(screen.getByText("beans body")).toBeInTheDocument();
   expect(screen.getByText("routes body")).not.toBeVisible();
 });
@@ -77,17 +92,17 @@ it("reacts to context changes, hides empty groups, and preserves group metadata 
   act(() => setContext("workspaceContains:pom.xml", true));
   const window = useContributions.getState().toolWindows.get(id)!;
   expect(window.title).toBe("Routes");
-  render(<window.component id={id} />);
-  expect(screen.queryByRole("tab", { name: "Routes" })).toBeNull();
+  render(<ToolWindowView tw={window} hidden={false} />);
+  expect(screen.queryByRole("button", { name: "Routes" })).toBeNull();
   expect(screen.getByText("beans body")).toBeInTheDocument();
   act(() => setContext("plugin.spring.ready", true));
-  await userEvent.click(screen.getByRole("tab", { name: "Beans" }));
+  await selectView("Beans");
   act(() => setContext("unrelated", true));
   expect(useContributions.getState().toolWindows.get(id)).toBe(window);
-  expect(screen.getByRole("tab", { name: "Beans" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("button", { name: "Beans" })).toBeVisible();
   act(() => setContext("workspaceContains:pom.xml", false));
   expect(screen.getByText("routes body")).toBeInTheDocument();
-  expect(screen.queryByRole("tab", { name: "Beans" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Beans" })).toBeNull();
   act(() => setContext("plugin.spring.ready", false));
   expect(useContributions.getState().toolWindows.has(id)).toBe(false);
 });
@@ -110,7 +125,7 @@ it("reveals the requested grouped tab and never reveals hidden or removed views"
   expect(show).not.toHaveBeenCalled();
   setContext("plugin.spring.ready", true);
   const window = useContributions.getState().toolWindows.get(id)!;
-  render(<window.component id={id} />);
+  render(<ToolWindowView tw={window} hidden={false} />);
   act(() => revealWindowView("spring", "beans"));
   expect(screen.getByText("beans body")).toBeInTheDocument();
   expect(show).toHaveBeenCalledWith(id, true);
@@ -125,9 +140,9 @@ it("remembers the selected tab of a grouped plugin tool window across close and 
   const first = add("spring", { id: "routes", title: "Routes", group: "framework" });
   const second = add("spring", { id: "beans", title: "Beans", group: "framework" });
   const window1 = useContributions.getState().toolWindows.get(id)!;
-  const { unmount } = render(<window1.component id={id} />);
-  await userEvent.click(screen.getByRole("tab", { name: "Beans" }));
-  expect(screen.getByRole("tab", { name: "Beans" })).toHaveAttribute("aria-selected", "true");
+  const { unmount } = render(<ToolWindowView tw={window1} hidden={false} />);
+  await selectView("Beans");
+  expect(screen.getByRole("button", { name: "Beans" })).toBeVisible();
   unmount();
   first.dispose();
   second.dispose();
@@ -136,21 +151,22 @@ it("remembers the selected tab of a grouped plugin tool window across close and 
   add("spring", { id: "routes", title: "Routes", group: "framework" });
   add("spring", { id: "beans", title: "Beans", group: "framework" });
   const window2 = useContributions.getState().toolWindows.get(id)!;
-  render(<window2.component id={id} />);
-  expect(screen.getByRole("tab", { name: "Beans" })).toHaveAttribute("aria-selected", "true");
+  render(<ToolWindowView tw={window2} hidden={false} />);
+  expect(screen.getByRole("button", { name: "Beans" })).toBeVisible();
   expect(screen.getByText("beans body")).toBeVisible();
   // Avoid disposing the same declaration twice.
   disposers.pop();
 });
 
-it("updates SVG icons without changing tab order and withdraws registrations on disposal", () => {
+it("updates SVG icons without changing menu order and withdraws registrations on disposal", async () => {
   const first = add("spring", { id: "routes", group: "framework" });
   add("spring", { id: "beans", group: "framework" });
   first.setIcon("ext:spring/view-routes");
   const window = useContributions.getState().toolWindows.get(id)!;
   expect(window.icon).toBe("ext:spring/view-routes");
-  render(<window.component id={id} />);
-  expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["routes", "beans"]);
+  render(<ToolWindowView tw={window} hidden={false} />);
+  await openViewMenu();
+  expect(screen.getAllByRole("menuitemcheckbox").map((item) => item.textContent)).toEqual(["routes", "beans"]);
   cleanup();
   disposers
     .splice(0)
@@ -167,9 +183,9 @@ it("shows plugin tab labels verbatim in a translated IDE", async () => {
     add("spring", { id: "routes", title: "Refresh", group: "framework" });
     const window = useContributions.getState().toolWindows.get(id)!;
     expect(window.verbatim).toBe(true);
-    render(<window.component id={id} />);
-    expect(screen.getByRole("tab", { name: "Refresh" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: tx("Refresh") })).toBeNull();
+    render(<ToolWindowView tw={window} hidden={false} />);
+    expect(screen.getByText("Refresh")).toBeVisible();
+    expect(screen.queryByText(tx("Refresh"))).toBeNull();
   } finally {
     await act(() => setLocale("en"));
   }
@@ -185,12 +201,12 @@ it("retains an opened tab's local state while switching tabs", async () => {
   disposers.push(first.dispose);
   add("spring", { id: "beans", title: "Beans", group: "framework" });
   const window = useContributions.getState().toolWindows.get(id)!;
-  render(<window.component id={id} />);
+  render(<ToolWindowView tw={window} hidden={false} />);
   const input = screen.getByRole("textbox", { name: "Plugin draft" });
   await userEvent.type(input, "retain this draft");
-  await userEvent.click(screen.getByRole("tab", { name: "Beans" }));
+  await selectView("Beans");
   expect(input).not.toBeVisible();
-  await userEvent.click(screen.getByRole("tab", { name: "Draft" }));
+  await selectView("Draft");
   expect(screen.getByRole("textbox", { name: "Plugin draft" })).toBe(input);
   expect(input).toHaveValue("retain this draft");
 });
@@ -242,14 +258,14 @@ it("discards a conditionally hidden tab and keeps it lazy when it becomes availa
   add("spring", { id: "routes", title: "Routes", group: "framework" });
   add("spring", { id: "beans", title: "Beans", group: "framework", when: "plugin.spring.ready" });
   const window = useContributions.getState().toolWindows.get(id)!;
-  render(<window.component id={id} />);
-  await userEvent.click(screen.getByRole("tab", { name: "Beans" }));
-  await userEvent.click(screen.getByRole("tab", { name: "Routes" }));
+  render(<ToolWindowView tw={window} hidden={false} />);
+  await selectView("Beans");
+  await selectView("Routes");
   expect(screen.getByText("beans body")).not.toBeVisible();
   act(() => setContext("plugin.spring.ready", false));
   expect(screen.queryByText("beans body")).toBeNull();
   act(() => setContext("plugin.spring.ready", true));
   expect(screen.queryByText("beans body")).toBeNull();
-  await userEvent.click(screen.getByRole("tab", { name: "Beans" }));
+  await selectView("Beans");
   expect(screen.getByText("beans body")).toBeVisible();
 });

@@ -20,6 +20,7 @@ import { isSignInErrorMessage, useAgentErrorText } from "../loginHint";
 import { isBusy, type ReplyTimes, type ReplyTurn } from "../model";
 import { useRevealedText } from "../reveal";
 import { forkTask, refreshProviders, rerunFrom, resendMessage, useAgents } from "../store";
+import { TurnChanges } from "./TurnChanges";
 import { PermissionLine, QuestionForm, type QuestionAnswer } from "./QuestionForm";
 import { providerName, samePropsExcept, type UserEntry } from "./shared";
 import { SubagentCard, ThoughtEntry, ToolEntry } from "./toolEntries";
@@ -83,6 +84,7 @@ function AgentMessage({
           actions={false}
         />
       </div>
+      {reply && reply.turn === turnCount - 1 && !isBusy(task.status) && <TurnChanges task={task} />}
       {/* Only a turn's final reply carries its time and actions, once the turn has ended. */}
       {reply && !(isBusy(task.status) && reply.turn === turnCount - 1) && (
         <div className={styles.messageFooter}>

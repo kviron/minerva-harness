@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "properties": {
+    "refresh": { "type": "boolean", "default": false }
+  },
+  "additionalProperties": false
+}

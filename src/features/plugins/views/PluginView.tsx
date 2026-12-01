@@ -16,10 +16,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import clsx from "clsx";
 import type { View, ViewEvent, ViewField, ViewTable, ViewTreeItem, Viewport } from "@/bindings";
 import { isTauri } from "@/platform/ipc";
 import { tx, VerbatimTextContext } from "@/platform/i18n";
+import { useToolWindowShown } from "@/workbench/contributions";
+import { useToolWindowHeaderActionsTarget } from "@/workbench/toolwindows/ToolWindows";
 import {
   Checkbox,
   EmptyState,
@@ -56,6 +59,8 @@ export interface PluginViewProps {
   itemMenu?: (key: string) => MenuItem[];
   /** Show detail-provider tabs beside a tree or list. */
   detail?: boolean;
+  /** Places an icon-based refresh action in the grouped window's header. */
+  refreshInHeader?: boolean;
 }
 
 /** Table rows asked for beyond the visible ones (each side). */
@@ -108,7 +113,10 @@ function PluginViewContent({
   label,
   itemMenu,
   detail = false,
+  refreshInHeader = false,
 }: PluginViewProps) {
+  const headerActionsTarget = useToolWindowHeaderActionsTarget();
+  const shown = useToolWindowShown();
   const [rendered, setContent] = useState<View | null>(null);
   const t = usePluginT(pluginId);
   const content = useMemo(() => rendered && localizeView(rendered, t), [rendered, t]);
@@ -185,6 +193,11 @@ function PluginViewContent({
   // The item a keyboard-invoked command of this plugin gets, as from the item's context menu
   // (`focusedViewItem`); only a key the view still shows.
   const currentKey = selection && items?.some((i) => i.key === selection.key) ? selection.key : undefined;
+  const refresh =
+    refreshInHeader && headerActionsTarget
+      ? content.toolbar.find((button) => button.id === "refresh" && button.icon)
+      : undefined;
+  const toolbar = refresh ? content.toolbar.filter((button) => button !== refresh) : content.toolbar;
   return (
     <div
       ref={(el) => {
@@ -195,9 +208,22 @@ function PluginViewContent({
       data-plugin-view={pluginId}
       data-selected-key={currentKey}
     >
-      {content.toolbar.length > 0 && (
+      {refresh?.icon &&
+        headerActionsTarget &&
+        shown &&
+        createPortal(
+          <IconButton
+            icon={refresh.icon}
+            title={refresh.label}
+            size="small"
+            disabled={!refresh.enabled}
+            onClick={() => send({ kind: "button", id: refresh.id })}
+          />,
+          headerActionsTarget,
+        )}
+      {toolbar.length > 0 && (
         <div className={styles.toolbar} role="toolbar">
-          {content.toolbar.map((b) =>
+          {toolbar.map((b) =>
             b.icon ? (
               <IconButton
                 key={b.id}

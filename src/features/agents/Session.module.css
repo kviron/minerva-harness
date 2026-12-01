@@ -2273,3 +2273,46 @@
   width: 100%;
   justify-content: center;
 }
+
+.turnChanges {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.turnChangesHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-hover);
+  flex-wrap: wrap;
+}
+.turnChangesHeader > button {
+  margin-left: auto;
+}
+.turnChangeFile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.turnChangeFile:hover {
+  background: var(--bg-hover);
+}
+.turnChangeFile > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.turnChangeFile > span:last-child {
+  white-space: nowrap;
+}

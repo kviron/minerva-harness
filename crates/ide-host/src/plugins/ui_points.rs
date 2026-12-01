@@ -361,6 +361,8 @@ pub(super) fn status_item(pkg: &Package, decl: toml::Value) -> Result<UiDecl, St
 struct SettingsDecl {
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    root: bool,
     schema: Option<PathBuf>,
     #[serde(default)]
     pages: Vec<SettingsPage>,
@@ -372,6 +374,12 @@ struct SettingsPage {
     id: String,
     title: String,
     schema: PathBuf,
+    #[serde(default)]
+    global: bool,
+    #[serde(default, rename = "showSecrets")]
+    show_secrets: bool,
+    #[serde(default, rename = "secretNames")]
+    secret_names: Option<Vec<String>>,
     #[serde(default)]
     actions: Vec<SettingsAction>,
 }
@@ -615,6 +623,25 @@ pub(super) fn settings(pkg: &Package, decl: toml::Value) -> Result<UiDecl, Strin
                 return Err(format!("settings: page id {:?} must be unique and contain no dots", p.id));
             }
             title_ok(&p.title)?;
+            if let Some(names) = &p.secret_names {
+                let mut unique = BTreeSet::new();
+                let declared = pkg.manifest.declarations(super::providers::SECRETS_POINT);
+                for name in names {
+                    if !unique.insert(name)
+                        || !declared
+                            .iter()
+                            .any(|value| value.get("name").and_then(toml::Value::as_str) == Some(name.as_str()))
+                    {
+                        return Err(format!(
+                            "settings: page {:?} references an unknown or repeated secret {name:?}",
+                            p.id
+                        ));
+                    }
+                }
+                if p.show_secrets {
+                    return Err(format!("settings: page {:?} uses both showSecrets and secretNames", p.id));
+                }
+            }
             if p.actions.len() > 32 {
                 return Err("settings: at most 32 actions per page".into());
             }
@@ -626,6 +653,7 @@ pub(super) fn settings(pkg: &Package, decl: toml::Value) -> Result<UiDecl, Strin
             properties.extend(fields.clone());
             pages.push(serde_json::json!({
                 "id": p.id, "title": p.title, "properties": fields, "actions": p.actions,
+                "global": p.global, "showSecrets": p.show_secrets, "secretNames": p.secret_names,
             }));
         }
     }
@@ -633,7 +661,7 @@ pub(super) fn settings(pkg: &Package, decl: toml::Value) -> Result<UiDecl, Strin
         "settings",
         title.clone(),
         serde_json::json!({
-            "title": title, "properties": properties, "pages": pages,
+            "title": title, "root": d.root, "properties": properties, "pages": pages,
         }),
     );
     decl.files = files;
@@ -1528,10 +1556,14 @@ mod tests {
             settings(&Package::new(manifest, root.clone()), decl)
         };
         let valid = check(&source).unwrap();
+        assert_eq!(valid.json["root"], false);
+        let root_settings = source.replace("[contributes.settings]", "[contributes.settings]\nroot = true");
+        assert_eq!(check(&root_settings).unwrap().json["root"], true);
         assert_eq!(valid.json["pages"].as_array().unwrap().len(), 2);
         assert_eq!(valid.json["properties"].as_array().unwrap().len(), 3);
         assert_eq!(valid.files.len(), 2);
         for bad in [
+            root_settings.replace("root = true", "root = \"yes\""),
             source.replace("^1.3", "^1.2"),
             source.replace(r#"id = "llm""#, r#"id = "templates""#),
             source.replace(r#"command = "test""#, r#"command = "missing""#),

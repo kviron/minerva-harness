@@ -469,6 +469,33 @@
   white-space: nowrap;
 }
 
+.secretForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.secretForm .item {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+}
+.secretForm .itemMain {
+  flex: 0 1 auto;
+  white-space: normal;
+}
+.secretForm input[type="password"] {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+}
+.secretForm .error {
+  flex-basis: 100%;
+}
+
 /* Permission dialog and notices */
 .capabilityItem {
   min-width: 0;

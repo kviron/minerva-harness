@@ -2,7 +2,6 @@ import { useEffect, useState, type FunctionComponent } from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { evaluateWhen, useContextKeys } from "@/platform/context";
 import { VerbatimTextContext } from "@/platform/i18n";
-import { Tabs } from "@/ui";
 import {
   registerToolWindow,
   toolWindowService,
@@ -33,6 +32,7 @@ interface Member {
 interface WindowState {
   members: Member[];
   selected: string | null;
+  fallback?: { location: string | null; id: string };
 }
 
 interface WindowGroup {
@@ -65,57 +65,65 @@ function writeSelectedView(groupId: string, viewId: string, location: string | n
   }
 }
 
-function GroupView({ group, id }: { group: WindowGroup; id: string }) {
-  const { members, selected } = group.state();
+function useGroupView(group: WindowGroup, id: string) {
+  const { members, selected, fallback } = group.state();
   const location = useViewLocation();
   const saved = readSelectedView(id, location);
-  const [fallback, setFallback] = useState<{ location: string | null; id: string | undefined }>();
   const member = (id: string | null | undefined) => members.find((m) => m.decl.id === id);
   const active =
     member(selected) ?? member(saved) ?? member(fallback?.location === location ? fallback.id : null) ?? members[0];
+  return { members, active, location };
+}
+
+function useGroupTitleMenu(group: WindowGroup, id: string) {
+  const { members, active, location } = useGroupView(group, id);
+  return {
+    label: active?.decl.title ?? "",
+    items:
+      members.length < 2
+        ? []
+        : members.map(({ decl }) => ({
+            id: decl.id,
+            label: decl.title,
+            verbatim: true,
+            checked: decl.id === active?.decl.id,
+            run: () => {
+              writeSelectedView(id, decl.id, location);
+              group.state.setState({ selected: decl.id });
+            },
+          })),
+  };
+}
+
+function GroupView({ group, id }: { group: WindowGroup; id: string }) {
+  const { members, active, location } = useGroupView(group, id);
   const activeId = active?.decl.id;
   const shown = useToolWindowShown();
-  // Like separate tool windows, opened tabs retain their local state until withdrawn.
+  // Like separate tool windows, opened views retain their local state until withdrawn.
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
-    setFallback((previous) =>
-      previous?.location === location && previous.id === activeId ? previous : { location, id: activeId },
-    );
+    const { fallback } = group.state.getState();
+    if (activeId && (fallback?.location !== location || fallback.id !== activeId)) {
+      group.state.setState({ fallback: { location, id: activeId } });
+    }
     setVisited((previous) => {
       const next = new Set(
         members.filter((m) => previous.has(m.decl.id) || m.decl.id === activeId).map((m) => m.decl.id),
       );
       return next.size === previous.size && [...next].every((id) => previous.has(id)) ? previous : next;
     });
-  }, [members, activeId, location]);
+  }, [group, members, activeId, location]);
   if (!active) return null;
   return (
     <VerbatimTextContext.Provider value={true}>
       <div className={styles.view}>
-        <Tabs
-          variant="compact"
-          panelIdPrefix={id}
-          items={members.map(({ decl }) => ({ id: decl.id, label: decl.title }))}
-          activeId={active.decl.id}
-          onSelect={(viewId) => {
-            writeSelectedView(id, viewId, location);
-            group.state.setState({ selected: viewId });
-          }}
-        />
         {members
           .filter((m) => visited.has(m.decl.id) || m.decl.id === activeId)
           .map((member) => {
             const Body = member.component;
             const selected = member.decl.id === activeId;
             return (
-              <div
-                key={member.decl.id}
-                className={styles.body}
-                role="tabpanel"
-                id={`${id}-panel-${member.decl.id}`}
-                aria-labelledby={`${id}-tab-${member.decl.id}`}
-                hidden={!selected}
-              >
+              <div key={member.decl.id} className={styles.body} hidden={!selected}>
                 <ToolWindowShownProvider value={shown && selected}>
                   <Body />
                 </ToolWindowShownProvider>
@@ -153,6 +161,8 @@ function refresh(id: string, group: WindowGroup) {
           icon: first.icon,
           order: 900,
           component: first.decl.group ? group.component : first.component,
+          titleMenu: first.decl.group ? () => useGroupTitleMenu(group, id) : undefined,
+          contentHeaderActions: Boolean(first.decl.group),
         })
       : () => {};
 }
@@ -204,7 +214,7 @@ export function registerWindowView(
   };
 }
 
-/** A hidden view stays hidden; revealing a grouped view selects its own tab. */
+/** A hidden view stays hidden; revealing a grouped view selects it in the title menu. */
 export function revealWindowView(pluginId: string, view: string) {
   const entry = windowsByView.get(viewKey(pluginId, view));
   if (!entry?.group.state.getState().members.some((m) => m.decl.id === view)) return;

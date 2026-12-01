@@ -177,7 +177,14 @@ function wrapLooseText(li: Element) {
   flush();
 }
 
-export function openPathLink(link: PathLink) {
+let pathLinkRequest = 0;
+export async function openPathLink(link: PathLink) {
+  const request = ++pathLinkRequest;
+  if (link.anchor) {
+    const { anchorLine } = await import("../viewers/markdown/MarkdownEditor");
+    link = { ...link, line: await anchorLine(link.path, link.anchor) };
+  }
+  if (request !== pathLinkRequest) return;
   const selection = link.line === undefined ? undefined : { line: link.line, col: link.col ?? 0 };
   void editorService().openFile(link.path, { selection, focus: true });
 }

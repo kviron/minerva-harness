@@ -52,6 +52,11 @@
   color: var(--danger);
 }
 
+.actionResult {
+  color: var(--success);
+  overflow-wrap: anywhere;
+}
+
 .multiline {
   min-height: 100px;
   padding: var(--space-2);

@@ -703,6 +703,9 @@ pub struct HttpRequest {
     pub method: String,
     pub url: String,
     /// `{{secret:<name>}}` in a value is filled in by the IDE.
+    /// Hosts supporting form authentication consume `X-OpenIDEA-Form-Secrets: 1`
+    /// to expand placeholders in URL-encoded body values, and
+    /// `X-OpenIDEA-Redirect: manual` to return redirect responses unchanged.
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
     pub timeout_ms: Option<u32>,

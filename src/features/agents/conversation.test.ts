@@ -101,6 +101,12 @@ describe("symbolRef", () => {
 });
 
 describe("fileHref", () => {
+  it("separates a heading anchor from the file path", () => {
+    expect(fileHref("docs/code-style.md#4-comments", "C:/repo")).toEqual({
+      path: "C:/repo/docs/code-style.md",
+      anchor: "4-comments",
+    });
+  });
   const cwd = "C:/repo";
   it.each([
     ["E:/work/notes.md:773", "E:/work/notes.md", 772, undefined],

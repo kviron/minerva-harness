@@ -85,7 +85,15 @@ function SecretRow({
   );
 }
 
-export function SecretsDetails({ plugin, items }: { plugin: PluginInfo; items: UiItem<SecretDecl>[] }) {
+export function SecretsDetails({
+  plugin,
+  items,
+  layout = "compact",
+}: {
+  plugin: PluginInfo;
+  items: UiItem<SecretDecl>[];
+  layout?: "compact" | "form";
+}) {
   const [state, setState] = useState<PluginSecretState[]>([]);
   const refresh = useCallback(() => {
     pluginsBackend()
@@ -95,7 +103,7 @@ export function SecretsDetails({ plugin, items }: { plugin: PluginInfo; items: U
   useEffect(refresh, [refresh]);
   return (
     <>
-      <ul className={styles.items} aria-label={tx("Secrets")}>
+      <ul className={layout === "form" ? styles.secretForm : styles.items} aria-label={tx("Secrets")}>
         {items.map(({ decl }) => (
           <SecretRow
             key={decl.name}

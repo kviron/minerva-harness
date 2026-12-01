@@ -3045,6 +3045,19 @@ are searchable. Page ids must be unique, contain no dots, and follow the
 contribution id rules. Setting keys are unique across the entire plugin;
 `host::setting(key)` still returns JSON, including arrays.
 
+Minerva IDE supports `root = true` in `[contributes.settings]` to place the
+plugin's settings node at the top level. By default the node is under Plugins.
+Packages using this option require a Minerva IDE host that supports it.
+
+On a settings page, Minerva IDE supports `global = true` for values shared by
+all projects. The Settings form uses the global layer, and `host::setting`
+reads that layer even during a project invocation. Set `showSecrets = true`
+on a page to display the plugin's declared secrets there. When any page opts
+in, only the opted-in pages display secrets in the settings tree.
+Use `secretNames = ["my-secret"]` on a page to show specific declared secrets.
+Each name must match a `[[contributes.secrets]]` entry. A page chooses either
+`secretNames` or `showSecrets = true`.
+
 Properties with `"group": "Provider"` share a heading in schema order.
 An `array` with `"items": {"type": "string"}` provides add/remove/reorder.
 For a model-profile table, use:

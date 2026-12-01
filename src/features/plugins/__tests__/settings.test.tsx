@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import { MessagesHost } from "@/workbench/messages";
 import { SettingsFormContext, useSettingsPages } from "@/workbench/contributions";
 import { useSettingsFormFor } from "@/features/settings/components/context";
+import { buildPageTree } from "@/features/settings/model/pages";
 import {
   applySettings,
   closeSettings,
@@ -107,6 +108,25 @@ function Harness({
     </SettingsFormContext.Provider>
   );
 }
+
+it("places an opted-in plugin at the root while keeping ordinary plugins under Plugins", () => {
+  const remove = projectSettings("minerva.east-express", {
+    title: "Восточный экспресс",
+    root: true,
+    properties: [],
+    pages: [{ id: "about", title: "О плагине", properties: [] }],
+  });
+  try {
+    const pages = useSettingsPages.getState().pages;
+    const tree = buildPageTree([{ id: "plugins", title: "Plugins" }, ...pages.values()]);
+    expect(tree.find((node) => node.title === "Восточный экспресс")?.children.map((node) => node.title)).toEqual([
+      "О плагине",
+    ]);
+    expect(tree.find((node) => node.key === "plugins")?.children.map((node) => node.title)).toContain("Helper");
+  } finally {
+    remove();
+  }
+});
 
 it("registers searchable child pages and removes all of them on unload", () => {
   const pages = useSettingsPages.getState().pages;
