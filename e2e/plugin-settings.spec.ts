@@ -82,11 +82,11 @@ test("root plugin settings appear alongside built-in sections", async ({ workben
 });
 
 test("OE user credentials show a global login and a masked secret", async ({ page }, testInfo) => {
-  const schema = JSON.parse(readFileSync("plugins/east-express/schemas/settings/user.json", "utf8")) as {
+  const schema = JSON.parse(readFileSync("e2e/fixtures/plugin-settings/oe-user.json", "utf8")) as {
     properties: Record<string, SchemaField>;
   };
   const properties = Object.entries(schema.properties).map(([key, value]) => ({ key, ...value }));
-  const tasksSchema = JSON.parse(readFileSync("plugins/east-express/schemas/settings/tasks.json", "utf8")) as {
+  const tasksSchema = JSON.parse(readFileSync("e2e/fixtures/plugin-settings/oe-tasks.json", "utf8")) as {
     properties: Record<string, SchemaField>;
   };
   const tasksProperties = Object.entries(tasksSchema.properties).map(([key, value]) => ({ key, ...value }));

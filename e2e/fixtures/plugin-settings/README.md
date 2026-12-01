@@ -1,0 +1,1 @@
+These static schemas exercise the IDE's global plugin settings and credential fields. They are host-contract fixtures; the optional East Express plugin is maintained independently at https://github.com/kviron/minerva-east-express.

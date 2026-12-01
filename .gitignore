@@ -48,3 +48,6 @@ CLAUDE.local.md
 # Local reference screenshots
 pycharm-screenshots/
 /output/
+
+# Local state left by the plugin moved to kviron/minerva-east-express.
+/plugins/east-express/

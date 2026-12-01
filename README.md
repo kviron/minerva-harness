@@ -3,6 +3,8 @@
 > Active development uses `main`; the previous standalone harness is preserved in
 > [`clear-harness`](https://github.com/kviron/minerva-harness/tree/clear-harness).
 > [Minerva releases and automatic updates](docs/minerva-releases.md).
+> The optional [East Express plugin](https://github.com/kviron/minerva-east-express)
+> has its own repository and releases; install its `.oiplugin` package separately.
 > Upstream documentation follows below.
 
 <p align="center">
