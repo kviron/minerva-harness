@@ -623,6 +623,15 @@ async fn subscribers_do_not_replace_or_close_each_other() {
 }
 
 fn manager_at(dir: &Path, models_file: &Path, agent: Arc<FakeAgent>) -> AgentManager {
+    manager_at_with_worktrees(dir, models_file, &dir.join("worktrees"), agent)
+}
+
+fn manager_at_with_worktrees(
+    dir: &Path,
+    models_file: &Path,
+    worktrees_dir: &Path,
+    agent: Arc<FakeAgent>,
+) -> AgentManager {
     // These tests speak to FakeAgent, never an installed CLI, including after a provider reload.
     let agents = dir.join("agents");
     provider::set_builtin_command(&agents, None, "claude", Some(&dir.join("missing-claude").to_string_lossy()))
@@ -639,7 +648,7 @@ fn manager_at(dir: &Path, models_file: &Path, agent: Arc<FakeAgent>) -> AgentMan
         AgentPaths {
             project_root: dir.to_path_buf(),
             store_dir: dir.join("store"),
-            worktrees_dir: dir.join("worktrees"),
+            worktrees_dir: worktrees_dir.to_path_buf(),
             models_file: models_file.to_path_buf(),
             custom_agents_dir: Some(agents),
             // The project is the boundary of the skill walk: nothing above it (such as the
@@ -6861,6 +6870,16 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
 
     // 1. Ask policy leaves regular interrupted tasks waiting, except one-shot auto_resume_once.
     let tmp = tempfile::tempdir().unwrap();
+    // Isolated worktrees must not be descendants of the checkout protected by the writer lease.
+    let worktrees = tempfile::tempdir().unwrap();
+    let new_manager = || {
+        manager_at_with_worktrees(
+            tmp.path(),
+            &tmp.path().join("models.json"),
+            worktrees.path(),
+            Arc::new(FakeAgent::default()),
+        )
+    };
     // Initialize git repo so worktree isolation works cleanly.
     std::process::Command::new("git").args(["init", "-b", "main"]).current_dir(tmp.path()).output().unwrap();
     std::fs::write(tmp.path().join("README.md"), "hi\n").unwrap();
@@ -6871,7 +6890,7 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
         .output()
         .unwrap();
 
-    let mgr = manager(tmp.path(), Arc::new(FakeAgent::default()));
+    let mgr = new_manager();
     let wt_one_shot = mgr
         .create(NewAgentTask {
             prompt: text("wait"),
@@ -6907,7 +6926,7 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
     mgr.set_auto_resume_once(&[wt_one_shot.id.clone(), needs_perm.id.clone()], true);
     mgr.shutdown_with(AgentShutdownReason::WindowClose);
 
-    let mgr2 = manager(tmp.path(), Arc::new(FakeAgent::default()));
+    let mgr2 = new_manager();
     mgr2.set_recovery_settings_hook(Arc::new(|| (NetworkRetryWindow::Hour1, ResumeInterruptedPolicy::Ask)));
     let report = mgr2.reconcile_interrupted();
     assert!(report.first_reconcile);
@@ -6923,7 +6942,7 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
 
     // 2. Shared Local checkout contention: two interrupted Local tasks sharing cwd refuse auto-resume
     //    even under Window policy, while isolated Worktree tasks auto-resume.
-    let mgr3 = manager(tmp.path(), Arc::new(FakeAgent::default()));
+    let mgr3 = new_manager();
     let local_a = mgr3
         .create(NewAgentTask {
             prompt: text("wait"),
@@ -6933,7 +6952,12 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
         })
         .await
         .unwrap();
-    let local_b = mgr3
+    wait_for(&mgr3, &local_a.id, AgentStatus::Running).await;
+    mgr3.shutdown_with(AgentShutdownReason::Restart);
+    // Build the historical contention fixture across restarts: current admission correctly
+    // refuses two live writers in one checkout, but recovery must still handle old sessions.
+    let mgr3b = new_manager();
+    let local_b = mgr3b
         .create(NewAgentTask {
             prompt: text("wait"),
             provider: "claude".into(),
@@ -6942,11 +6966,10 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
         })
         .await
         .unwrap();
-    wait_for(&mgr3, &local_a.id, AgentStatus::Running).await;
-    wait_for(&mgr3, &local_b.id, AgentStatus::Running).await;
-    mgr3.shutdown_with(AgentShutdownReason::Restart);
+    wait_for(&mgr3b, &local_b.id, AgentStatus::Running).await;
+    mgr3b.shutdown_with(AgentShutdownReason::Restart);
 
-    let mgr4 = manager(tmp.path(), Arc::new(FakeAgent::default()));
+    let mgr4 = new_manager();
     mgr4.set_recovery_settings_hook(Arc::new(|| (NetworkRetryWindow::Hour1, ResumeInterruptedPolicy::Restart)));
     let contention_report = mgr4.reconcile_interrupted();
     assert!(
@@ -6981,7 +7004,7 @@ async fn reconcile_interrupted_enforces_policies_one_shot_flag_and_all_safety_gu
     }
     mgr4.shutdown();
 
-    let mgr5 = manager(tmp.path(), Arc::new(FakeAgent::default()));
+    let mgr5 = new_manager();
     mgr5.set_recovery_settings_hook(Arc::new(|| (NetworkRetryWindow::Hour1, ResumeInterruptedPolicy::Window)));
     let drift_report = mgr5.reconcile_interrupted();
     assert!(!drift_report.auto_resumed.contains(&local_a.id), "drifted approval mode must not auto-resume silently");

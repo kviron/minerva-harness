@@ -1023,9 +1023,23 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(reply["stopReason"], "end_turn");
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(seen.lock().iter().any(|e| e["update"]["content"]["text"] == "fixture answer"));
         server.await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if seen.lock().iter().any(|event| {
+                    event["sessionId"] == new["sessionId"]
+                        && event["update"]["sessionUpdate"] == "openidea_minerva_transcript_part"
+                        && event["update"]["thought"] == false
+                        && event["update"]["text"] == "fixture answer"
+                        && event["update"]["partId"].as_str().is_some_and(|id| !id.is_empty())
+                }) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("the answer transcript must reach the existing chat");
         peer.kill();
         service.shutdown().await.unwrap();
     }

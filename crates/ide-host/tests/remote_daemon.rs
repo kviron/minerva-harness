@@ -1082,7 +1082,12 @@ done
                 .unwrap();
             let t = cur.as_array().unwrap().iter().find(|t| t["id"] == task_id).unwrap();
             if t["status"] == "ready" && t.get("interrupted").is_none_or(Value::is_null) {
-                break;
+                // Resume acknowledges scheduling before the resumed turn starts.
+                let entries =
+                    invoke(&third, "agent_entries", json!({ "task": task_id, "subagent": null })).await.unwrap();
+                if entries.as_array().unwrap().iter().any(|e| e["type"] == "agent" && e["text"] == "remote resumed") {
+                    break;
+                }
             }
             tokio::time::sleep(Duration::from_millis(30)).await;
         }
