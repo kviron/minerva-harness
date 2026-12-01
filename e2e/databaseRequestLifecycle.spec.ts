@@ -181,6 +181,9 @@ test("switching projects ignores the old source even when its ID is reused", asy
     const { toolWindowService } = await import(contributionsPath);
     window.__ipc.handlers.db_sources = () => [{ id: "lifecycle", name: "New project database", driver: "sqlite" }];
     useProject.setState({ project: { ...useProject.getState().project, root: "/new-project", name: "New project" } });
+    // Finish Minerva's project mode restoration before choosing the tool window under test.
+    const modePath = "/src/features/agents/WorkspaceMode.tsx";
+    await (await import(modePath)).setWorkspaceMode("development");
     await loadSources();
     toolWindowService().show("database", true);
   });

@@ -177,8 +177,23 @@ export async function doubleShift(page: Page) {
 
 /** Opens a top-level sample file from the Project tree and waits for the editor. */
 export async function openFromTree(page: Page, name: string) {
-  if (!(await page.getByRole("treeitem", { name, exact: true }).isVisible()))
-    await page.getByRole("button", { name: "Project", exact: true }).click();
+  const modeButton = page.getByRole("button", { name: "Workspace mode" });
+  await expect(modeButton).toBeVisible();
+  // Reloads create a fresh sample agent session, so restore the editor fixture's mode too.
+  if ((await modeButton.textContent()) !== "Development") {
+    await page.evaluate(async () => {
+      const modePath = "/src/features/agents/WorkspaceMode.tsx";
+      await (await import(modePath)).setWorkspaceMode("development");
+      const storePath = "/src/workbench/toolwindows/store.ts";
+      (await import(storePath)).hideToolWindow("agents");
+    });
+  }
+  const projectButton = page
+    .getByRole("toolbar", { name: "Tool windows", exact: true })
+    .getByRole("button", { name: "Project", exact: true });
+  await expect(projectButton).toBeVisible();
+  // A reloaded tree can still be populating while its window is already open.
+  if ((await projectButton.getAttribute("aria-pressed")) !== "true") await projectButton.click();
   await page.getByRole("treeitem", { name, exact: true }).dblclick();
   await expect(page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab", { name })).toHaveAttribute(
     "aria-selected",
@@ -186,5 +201,11 @@ export async function openFromTree(page: Page, name: string) {
   );
   const editor = page.locator(".cm-editor").first();
   await expect(editor.locator(".cm-content")).not.toBeEmpty();
+  // Opening the restored file finishes lazy session setup, which can reopen Agents.
+  await page.evaluate(async () => {
+    const storePath = "/src/workbench/toolwindows/store.ts";
+    (await import(storePath)).hideToolWindow("agents");
+  });
+  await expect(page.getByRole("region", { name: "Agents", exact: true })).toBeHidden();
   return editor;
 }
