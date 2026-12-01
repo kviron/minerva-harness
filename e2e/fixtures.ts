@@ -20,6 +20,12 @@ export const test = base.extend<{ workbench: Page }>({
     await page.getByRole("option", { name: "Development", exact: true }).click();
     await expect(page.getByRole("tree", { name: "Project" })).toBeVisible();
     await expect(page.getByRole("treeitem", { name: /acme-api/ })).toBeVisible();
+    // Editor layout tests use the upstream canvas; Minerva's Development mode also opens Agents.
+    await page.evaluate(async () => {
+      const storePath = "/src/workbench/toolwindows/store.ts";
+      (await import(/* @vite-ignore */ storePath)).hideToolWindow("agents");
+    });
+    await expect(page.getByRole("region", { name: "Agents", exact: true })).toBeHidden();
     await provide(page);
     expect(errors, "uncaught page errors").toEqual([]);
   },
