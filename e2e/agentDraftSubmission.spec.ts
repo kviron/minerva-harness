@@ -151,7 +151,9 @@ test("short prompts fit before and after a completed agent exchange", async ({ w
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-submitted-prompt", /Reply with OK/);
   await page.evaluate(() => document.dispatchEvent(new Event("test:agent-ack")));
-  await expect(page.getByRole("tab", { name: task.title })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Agent conversation" }).getByText(task.title, { exact: true }),
+  ).toBeVisible();
   await page.evaluate(async (id) => {
     const storePath = "/src/features/agents/store.ts";
     const { useAgents } = await import(storePath);
@@ -170,8 +172,7 @@ test("short prompts fit before and after a completed agent exchange", async ({ w
   await expect(page.getByText("OK", { exact: true })).toBeVisible();
   await expect.poll(overflow).toEqual({ x: 0, y: 0 });
 
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
-  await page.getByRole("button", { name: "New Agent Task", exact: true }).click();
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(box.locator(".cm-placeholder")).toBeVisible();
   await expect(scroller).toHaveCSS("overflow-x", "hidden");
   await expect.poll(overflow).toEqual({ x: 0, y: 0 });

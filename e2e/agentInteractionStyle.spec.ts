@@ -96,7 +96,7 @@ for (const theme of ["light", "dark"] as const) {
     const recordColor = await record.evaluate((el) => getComputedStyle(el).color);
     await expect(record.locator("svg path")).toHaveCSS("stroke", recordColor);
     await page
-      .getByRole("tabpanel", { name: "Recovery" })
+      .getByRole("region", { name: "Agent conversation" })
       .screenshot({ path: testInfo.outputPath("recovery.png"), animations: "disabled" });
     await page.evaluate(async () => {
       const storePath = "/src/features/agents/store.ts";

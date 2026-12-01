@@ -42,6 +42,9 @@ async function seedAndDock(page: Page) {
 
 test("drags the docked conversation back onto the editor", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   // An editor pane, so the session tab has a content drop target to land on.
   await page.getByRole("treeitem", { name: "README.md", exact: true }).dblclick();
@@ -62,6 +65,9 @@ test("drags the docked conversation back onto the editor", async ({ page }) => {
 
 test("drags the docked conversation back onto the empty editor", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   // Docking closes the session tab; with no other tabs the editor is empty and
   // must still take the drop (regression: the empty state had no drop target).
@@ -81,6 +87,9 @@ test("drags the docked conversation back onto the empty editor", async ({ page }
 
 test("docks a session tab dropped on the tool window", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   await page.getByRole("treeitem", { name: "README.md", exact: true }).dblclick();
   await page.getByRole("tab", { name: "README.md" }).waitFor();

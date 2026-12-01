@@ -72,10 +72,8 @@ for (const width of [1400, 700]) {
     await expect(page.getByText("The agent declined to continue.", { exact: true })).toHaveCount(0);
     await expect(error.getByRole("button", { name: "Sign In…" })).toHaveCount(0);
     expect(await error.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    // A different editor must not replace the saved failure with a generic task status.
+    // Opening a workspace editor keeps the main conversation and its saved failure intact.
     await openFromTree(page, "README.md");
-    await page.getByRole("button", { name: "Agents", exact: true }).click();
-    await page.getByRole("tree", { name: "Agent tasks", exact: true }).getByText(task.title, { exact: true }).click();
     await expect(error).toContainText(diagnostics);
   });
 }

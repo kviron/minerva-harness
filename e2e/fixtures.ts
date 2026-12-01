@@ -176,6 +176,8 @@ export async function doubleShift(page: Page) {
 
 /** Opens a top-level sample file from the Project tree and waits for the editor. */
 export async function openFromTree(page: Page, name: string) {
+  if (!(await page.getByRole("treeitem", { name, exact: true }).isVisible()))
+    await page.getByRole("button", { name: "Project", exact: true }).click();
   await page.getByRole("treeitem", { name, exact: true }).dblclick();
   await expect(page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab", { name })).toHaveAttribute(
     "aria-selected",

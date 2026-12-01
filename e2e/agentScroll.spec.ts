@@ -45,6 +45,9 @@ const entries: AgentEntry[] = Array.from({ length: 80 }, (_, turn): AgentEntry[]
 /** Opens the 80-turn chat; each turn's consecutive tool calls and reasoning fold into one row. */
 async function openHistory(page: Page) {
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   await page.evaluate(
     async ({ task, entries }) => {
@@ -233,6 +236,9 @@ test("paints earlier turns past folded process runs longer than ENTRY_BATCH", as
     ...longRun("batch-b", 75),
   ];
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   await page.evaluate(
     async ({ task, entries }) => {
@@ -262,6 +268,9 @@ test("keeps earlier messages visible and upward wheel scrolling working after a 
 }) => {
   await page.setViewportSize({ width: 980, height: 640 });
   await page.goto("/");
+  await expect(page.locator("#splash")).toHaveCount(0);
+  await page.getByRole("button", { name: "Workspace mode" }).click();
+  await page.getByRole("option", { name: "Development", exact: true }).click();
   await page.getByRole("tree", { name: "Project" }).waitFor();
   await page.evaluate(async () => {
     const storePath = "/src/features/agents/store.ts";
