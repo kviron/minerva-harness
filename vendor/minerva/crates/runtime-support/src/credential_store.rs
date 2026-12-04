@@ -86,6 +86,16 @@ impl CredentialStore for UnavailableCredentialStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn local_credentials_use_persistent_macos_keychain() {
+        let entry = LocalKeyring::entry("test-macos-backend").unwrap();
+        assert!(
+            !entry.get_credential().is::<keyring::mock::MockCredential>(),
+            "the mock backend loses credentials between entries"
+        );
+    }
+
     #[test]
     fn same_provider_scopes_are_independent() {
         let s = MemoryCredentialStore::default();
