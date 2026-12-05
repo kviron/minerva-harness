@@ -660,7 +660,11 @@ export function MergeEditor({ input }: { input: EditorInput }) {
         </div>
       ) : null}
       <div className={styles.panes} hidden={!state || lang === null}>
-        <SplitGroup className={styles.paneGroup} orientation="horizontal">
+        <SplitGroup
+          id={`merge-${encodeURIComponent(input.key)}-${paneId}`}
+          className={styles.paneGroup}
+          orientation="horizontal"
+        >
           <SplitPanel
             id={`${paneId}-yours`}
             role="region"
