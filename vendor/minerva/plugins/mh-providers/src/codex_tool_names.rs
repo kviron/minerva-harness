@@ -1,5 +1,5 @@
 //! Translate function names at the Codex boundary so the host keeps its registered tool identities.
-use futures_util::StreamExt;
+use futures_util::TryStreamExt;
 use rig_core::{
     completion::CompletionRequest,
     effect::{family, Answered, EffectKind, HandlerDescriptor},
@@ -39,20 +39,18 @@ impl<H: Serve<Family = family::Completion>> Serve for CodexToolNames<H> {
                 aliases.restore_content(&mut Arc::make_mut(&mut response).choice);
                 Reply::Outcome(Ok(Answered::Completion(response)))
             }
-            Reply::Stream(events) => Reply::Stream(Box::pin(events.map(move |event| {
-                event.map(|mut event| {
-                    match &mut event {
-                        Relayed::Item(Item::Event(StreamEvent::Start { name: Some(name), .. })) => {
-                            rename(name, &aliases.inbound);
-                        }
-                        Relayed::Item(Item::Event(StreamEvent::End { content, .. })) => {
-                            aliases.restore_content(std::slice::from_mut(content));
-                        }
-                        Relayed::Done(response) => aliases.restore_content(&mut Arc::make_mut(response).choice),
-                        _ => {}
+            Reply::Stream(events) => Reply::Stream(Box::pin(events.map_ok(move |mut event| {
+                match &mut event {
+                    Relayed::Item(Item::Event(StreamEvent::Start { name: Some(name), .. })) => {
+                        rename(name, &aliases.inbound);
                     }
-                    event
-                })
+                    Relayed::Item(Item::Event(StreamEvent::End { content, .. })) => {
+                        aliases.restore_content(std::slice::from_mut(content));
+                    }
+                    Relayed::Done(response) => aliases.restore_content(&mut Arc::make_mut(response).choice),
+                    _ => {}
+                }
+                event
             }))),
             reply => reply,
         }
