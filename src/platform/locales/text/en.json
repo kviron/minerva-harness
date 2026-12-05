@@ -4969,5 +4969,10 @@
   "⌘Enter": "⌘Enter",
   "View changes": "View changes",
   "Show {count} more files": "Show {count} more files",
-  "Settings for all projects.": "Settings for all projects."
+  "Settings for all projects.": "Settings for all projects.",
+  "Minerva steps per run": "Minerva steps per run",
+  "Save step limit": "Save step limit",
+  "Applies to new runs across Minerva providers. 0 removes the model-call limit.": "Applies to new runs across Minerva providers. 0 removes the model-call limit.",
+  "Could not load the Minerva step limit.": "Could not load the Minerva step limit.",
+  "Could not save the Minerva step limit.": "Could not save the Minerva step limit."
 }

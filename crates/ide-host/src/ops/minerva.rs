@@ -25,6 +25,20 @@ pub async fn minerva_call(host: &Host, window: &str, method: String, params: Str
     let params: Value = serde_json::from_str(&params).map_err(error)?;
     let runtime = host.minerva.runtime().await.map_err(error)?;
     let result = match method.as_str() {
+        "settings.stepLimit" => {
+            let limit = runtime.plugins.providers().map_err(error)?.step_limit().await.map_err(error)?;
+            Ok(Value::from(limit))
+        }
+        "settings.setStepLimit" => {
+            #[derive(serde::Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct StepLimit {
+                limit: u32,
+            }
+            let StepLimit { limit } = serde_json::from_value(params).map_err(error)?;
+            runtime.plugins.providers().map_err(error)?.set_step_limit(limit).await.map_err(error)?;
+            Ok(Value::from(limit))
+        }
         "usage.list" => {
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]

@@ -9,6 +9,7 @@ beforeEach(() => {
   rpc.mockReset();
   rpc.mockImplementation(async (method: string) => {
     if (method === "usage.list") return [];
+    if (method === "settings.stepLimit") return 0;
     if (method === "providers.list" || method === "providers.save") return [];
     if (method === "codex.status") return { state: "signed-out" };
     if (method === "providers.known")
@@ -110,4 +111,24 @@ it("lists all saved providers and opens only the selected provider", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByText(/First provider/)).toBeInTheDocument();
   expect(screen.getAllByText(/Second provider/)).toHaveLength(2);
+});
+
+it("loads the default run limit and saves an explicit limit or zero", async () => {
+  const fallback = rpc.getMockImplementation()!;
+  rpc.mockImplementation((method, params) =>
+    method === "settings.setStepLimit" ? Promise.resolve(params.limit) : fallback(method, params),
+  );
+  render(<MinervaSettings />);
+  const field = screen.getByRole("spinbutton", { name: "Minerva steps per run" });
+  await waitFor(() => expect(field).toHaveValue(0));
+  const save = screen.getByRole("button", { name: "Save step limit" });
+  expect(save).toBeDisabled();
+  fireEvent.change(field, { target: { value: "12" } });
+  fireEvent.click(save);
+  await waitFor(() => expect(save).toBeDisabled());
+  expect(rpc).toHaveBeenCalledWith("settings.setStepLimit", { limit: 12 });
+  fireEvent.change(field, { target: { value: "0" } });
+  fireEvent.click(save);
+  await waitFor(() => expect(save).toBeDisabled());
+  expect(rpc).toHaveBeenCalledWith("settings.setStepLimit", { limit: 0 });
 });

@@ -10292,5 +10292,10 @@
   "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ и ⌥⌫ останавливаются на границах слов в camelCase.",
   "View changes": "Просмотреть изменения",
   "Show {count} more files": "Показать ещё файлов: {count}",
-  "Settings for all projects.": "Настройки для всех проектов."
+  "Settings for all projects.": "Настройки для всех проектов.",
+  "Minerva steps per run": "Лимит шагов Minerva за запуск",
+  "Save step limit": "Сохранить лимит шагов",
+  "Applies to new runs across Minerva providers. 0 removes the model-call limit.": "Действует для новых запусков со всеми провайдерами Minerva. 0 снимает ограничение на вызовы модели.",
+  "Could not load the Minerva step limit.": "Не удалось загрузить лимит шагов Minerva.",
+  "Could not save the Minerva step limit.": "Не удалось сохранить лимит шагов Minerva."
 }

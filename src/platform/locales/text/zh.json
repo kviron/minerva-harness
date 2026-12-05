@@ -11695,5 +11695,10 @@
   "GDB executable": "GDB 可执行文件",
   "LLDB DAP executable": "LLDB DAP 可执行文件",
   "Requires GDB 14 or newer. Leave blank for automatic discovery.": "需要 GDB 14 或更高版本。留空则自动查找。",
-  "Leave blank for automatic discovery.": "留空则自动查找。"
+  "Leave blank for automatic discovery.": "留空则自动查找。",
+  "Minerva steps per run": "单次运行的 Minerva 步数",
+  "Save step limit": "保存步数上限",
+  "Applies to new runs across Minerva providers. 0 removes the model-call limit.": "适用于所有 Minerva 提供商的新运行。0 表示不限制模型调用次数。",
+  "Could not load the Minerva step limit.": "无法加载 Minerva 步数上限。",
+  "Could not save the Minerva step limit.": "无法保存 Minerva 步数上限。"
 }
