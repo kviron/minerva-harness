@@ -74,7 +74,6 @@ async function seedAgents(page: Page) {
       unread: new Set(),
       docked: null,
       homeOpen: false,
-      sessionLocation: "editor",
     });
   }, AGENT_TASKS);
 }
@@ -106,9 +105,12 @@ test("navigates back and forward across text files, agent chat tabs, and termina
 
   // 2. Open an Agent chat tab (no file path).
   await page.evaluate(async () => {
-    const agentsStorePath = "/src/features/agents/store.ts";
-    const { openTask } = await import(/* @vite-ignore */ agentsStorePath);
-    openTask("task-k8s");
+    const ctrlPath = "/src/editor/core/controller.ts";
+    const { editorController } = await import(/* @vite-ignore */ ctrlPath);
+    await editorController().openInput(
+      { kind: "agent-session", key: "agent:task-k8s", data: { task: "task-k8s", title: "Inspect rollout logs" } },
+      { focus: true },
+    );
   });
   await expect(page.getByRole("tab", { name: "Inspect rollout logs" })).toBeVisible();
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-k8s" });

@@ -25,6 +25,9 @@ mod integration_tests;
 #[path = "codex_store.rs"]
 mod store;
 use store::Store;
+#[path = "codex_tool_names.rs"]
+mod tool_names;
+use tool_names::CodexToolNames;
 #[path = "codex_catalog.rs"]
 mod catalog;
 #[path = "codex_usage.rs"]
@@ -102,10 +105,7 @@ impl Service {
         if self.state.lock().map_err(|_| "Codex state unavailable")?.state == "signing-out" {
             return Ok(false);
         }
-        let Some(record) = self.store.read()? else { return Ok(false) };
-        let record: serde_json::Value =
-            serde_json::from_str(&record).map_err(|_| "Stored Codex authorization is invalid; sign in again")?;
-        Ok(record.get("access_token").and_then(serde_json::Value::as_str).is_some_and(|token| !token.is_empty()))
+        self.store.has_access_token()
     }
     pub fn auth_generation(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
@@ -113,7 +113,8 @@ impl Service {
     pub fn status(&self) -> Result<Status, String> {
         let mut status = self.state.lock().map_err(|_| "Codex state unavailable")?.clone();
         if !matches!(status.state.as_str(), "signing-in" | "signing-out" | "error") {
-            status.state = if self.has_session()? { "signed-in" } else { "signed-out" }.into();
+            status.state =
+                if self.enabled && self.store.observed_access_token()? { "signed-in" } else { "signed-out" }.into();
         }
         Ok(status)
     }
@@ -287,14 +288,17 @@ impl Service {
             .await
             .map_err(|_| "Codex model catalog request timed out".to_string())?
     }
-    pub fn handler(&self, model: &str) -> Result<SignedInModel<Credential>, String> {
+    pub fn handler(&self, model: &str) -> Result<CodexToolNames<SignedInModel<Credential>>, String> {
         if !self.has_session()? {
             return Err("Sign in to Codex in Minerva settings".into());
         }
         let spec = self.model_spec(model).ok_or("Unknown Codex model")?;
         self.handler_with_spec(spec)
     }
-    pub fn handler_with_spec(&self, spec: rig_core::catalog::ModelSpec) -> Result<SignedInModel<Credential>, String> {
+    pub fn handler_with_spec(
+        &self,
+        spec: rig_core::catalog::ModelSpec,
+    ) -> Result<CodexToolNames<SignedInModel<Credential>>, String> {
         if !self.has_session()? {
             return Err("Sign in to Codex in Minerva settings".into());
         }
@@ -308,6 +312,7 @@ impl Service {
             },
             self.http.clone(),
         )
+        .map(CodexToolNames)
         .map_err(|_| "Cannot configure Codex model".into())
     }
 }

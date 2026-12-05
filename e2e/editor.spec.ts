@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openFromTree, test } from "./fixtures";
+import { expect, openFromTree, restoreEditorLayout, test } from "./fixtures";
 
 test("opens a file from the project tree and types into it", async ({ workbench: page }) => {
   const editor = await openFromTree(page, "build.gradle.kts");
@@ -890,6 +890,7 @@ test("dragging the vertical tab column's edge resizes it and the width is kept",
 
   // The next session starts with the dragged width.
   await page.reload();
+  await restoreEditorLayout(page);
   await openFromTree(page, "settings.gradle.kts");
   await placeLeft();
   await expect.poll(async () => Math.round((await strip.boundingBox())!.width)).toBe(Math.round(narrowed));
@@ -1184,6 +1185,7 @@ test("dragging the Markdown split divider resizes and reflows editor and preview
 
   // Persists across reload.
   await page.reload();
+  await restoreEditorLayout(page);
   await applyDefaultSettings();
   const reopenedEditor = await openFromTree(page, "README.md");
   await expect

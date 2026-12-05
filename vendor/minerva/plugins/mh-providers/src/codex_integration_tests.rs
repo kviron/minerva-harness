@@ -176,6 +176,15 @@ async fn signed_in_rig_agent_executes_host_tool_and_replays_result() {
 
 #[tokio::test(start_paused = true)]
 async fn provider_service_routes_signed_in_calls_through_admission_and_host_tools() {
+    run_with_step_limit(None, 33).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn provider_service_enforces_a_positive_step_limit() {
+    run_with_step_limit(Some(1), 1).await;
+}
+
+async fn run_with_step_limit(limit: Option<u32>, tool_calls: usize) {
     use crate::{
         network_policy::EndpointPolicy,
         selection::SelectionFuture,
@@ -205,15 +214,17 @@ async fn provider_service_routes_signed_in_calls_through_admission_and_host_tool
             })
         }
     }
-    let http = SequencedHttpClient::new([
-        MockHttpResponse::success_typed(json!({"models":[{"slug":"gpt-6.2-astra","visibility":"list","context_window":500000,"effective_context_window_percent":95,"supported_reasoning_levels":[{"effort":"low"},{"effort":"ultra"}]}]}).to_string(), "application/json"),
-        response(
-            json!([{"type":"function_call","id":"fixture-item","call_id":"fixture-call","name":"inspect","arguments":"{}","status":"completed"}]),
-        ),
-        response(
-            json!([{"type":"message","id":"fixture-message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"done","annotations":[]}]}]),
-        ),
-    ]);
+    let models = MockHttpResponse::success_typed(
+        json!({"models":[{"slug":"gpt-6.2-astra","visibility":"list","context_window":500000,"effective_context_window_percent":95,"supported_reasoning_levels":[{"effort":"low"},{"effort":"ultra"}]}]}).to_string(),
+        "application/json",
+    );
+    let calls = (0..tool_calls).map(|index| {
+        response(json!([{"type":"function_call","id":format!("item-{index}"),"call_id":format!("call-{index}"),"name":"minerva_tool_1","arguments":"{}","status":"completed"}]))
+    });
+    let completed = response(
+        json!([{"type":"message","id":"fixture-message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"done","annotations":[]}]}]),
+    );
+    let http = SequencedHttpClient::new(std::iter::once(models).chain(calls).chain(std::iter::once(completed)));
     let dir = tempfile::tempdir().unwrap();
     let mut service = ProviderService::new_with_store(
         dir.path().join("providers.json"),
@@ -222,6 +233,11 @@ async fn provider_service_routes_signed_in_calls_through_admission_and_host_tool
         EndpointPolicy::Local,
     )
     .unwrap();
+    assert_eq!(service.step_limit().await.unwrap(), 0);
+    if let Some(limit) = limit {
+        service.set_step_limit(limit).await.unwrap();
+        assert_eq!(service.step_limit().await.unwrap(), limit);
+    }
     service
         .codex
         .store
@@ -243,7 +259,7 @@ async fn provider_service_routes_signed_in_calls_through_admission_and_host_tool
         .register_with_timeout(
             "fixture",
             ToolDefinition {
-                name: "inspect".into(),
+                name: "mcp.Roblox_Studio.list_roblox_studios".into(),
                 description: "inspect".into(),
                 input_schema: json!({"type":"object","properties":{},"additionalProperties":false}),
                 output_schema: json!({"type":"object"}),
@@ -256,6 +272,19 @@ async fn provider_service_routes_signed_in_calls_through_admission_and_host_tool
                     Ok(json!({"value":"HOST_TOOL_RESULT"}))
                 })
             },
+        )
+        .unwrap();
+    tools
+        .register(
+            "fixture",
+            ToolDefinition {
+                name: "minerva_tool_0".into(),
+                description: "Reserved name fixture".into(),
+                input_schema: json!({"type":"object"}),
+                output_schema: json!({"type":"object"}),
+                side_effect: false,
+            },
+            |_, _| Box::pin(async { panic!("call must reach the Roblox handler") }),
         )
         .unwrap();
     let control = Arc::new(Control(std::sync::Mutex::new(Vec::new())));
@@ -283,21 +312,35 @@ async fn provider_service_routes_signed_in_calls_through_admission_and_host_tool
         selection: Some(control.clone()),
         followups: None,
     };
-    let result = service
-        .chat_agent(ID, "gpt-6.2-astra", vec![Turn::plain("user", "inspect")], Arc::new(|_| Ok(())), run)
-        .await
-        .unwrap();
+    let result =
+        service.chat_agent(ID, "gpt-6.2-astra", vec![Turn::plain("user", "inspect")], Arc::new(|_| Ok(())), run).await;
+    if limit == Some(1) {
+        assert!(result.err().unwrap().contains("max turns limit of 1"));
+        assert_eq!(http.requests().len(), 2);
+        return;
+    }
+    let result = result.unwrap();
     assert!(result.text().contains("done"));
     let reported = context.last_request("session").unwrap().unwrap();
     assert_eq!(reported.window, 475000);
     assert_eq!(reported.observed_input, Some(1));
-    assert_eq!(control.0.lock().unwrap().len(), 2);
+    assert_eq!(control.0.lock().unwrap().len(), tool_calls + 1);
     let requests = http.requests();
-    assert_eq!(requests.len(), 3);
+    assert_eq!(requests.len(), tool_calls + 2);
     assert!(requests[0].uri.to_string().contains("/models?client_version="));
     let first: Value = serde_json::from_slice(&requests[1].body).unwrap();
     assert_eq!(first["model"], "gpt-6.2-astra");
     assert_eq!(first["reasoning"]["effort"], "ultra");
+    let names =
+        first["tools"].as_array().unwrap().iter().map(|tool| tool["name"].as_str().unwrap()).collect::<Vec<_>>();
+    assert_eq!(names, ["minerva_tool_1", "minerva_tool_0"]);
+    let second: Value = serde_json::from_slice(&requests[2].body).unwrap();
+    assert!(second["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| item["type"] == "function_call" && item["name"] == "minerva_tool_1"));
+    assert!(serde_json::to_string(&result).unwrap().contains("mcp.Roblox_Studio.list_roblox_studios"));
     assert!(String::from_utf8_lossy(&requests[2].body).contains("HOST_TOOL_RESULT"));
     assert!(!serde_json::to_string(&service.codex.status().unwrap()).unwrap().contains("fixture-token"));
 }

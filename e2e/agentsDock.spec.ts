@@ -32,6 +32,7 @@ async function seedAndDock(page: Page) {
       error: null,
       providers: [],
       tasks: new Map([[task.id, task]]),
+      entries: new Map([[task.id, [{ type: "agent", text: "Docked task transcript" }]]]),
       unread: new Set(),
       docked: null,
     });
@@ -59,8 +60,10 @@ test("drags the docked conversation back onto the editor", async ({ page }) => {
   await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 10 });
   await page.mouse.up();
 
-  await expect(page.getByRole("tab", { name: "Repro task" })).toBeVisible();
-  await expect(page.getByRole("tree", { name: "Agent tasks" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Agent conversation" }).getByText("Docked task transcript"),
+  ).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Chat history" })).toBeVisible();
 });
 
 test("drags the docked conversation back onto the empty editor", async ({ page }) => {
@@ -82,7 +85,9 @@ test("drags the docked conversation back onto the empty editor", async ({ page }
   await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 10 });
   await page.mouse.up();
 
-  await expect(page.getByRole("tab", { name: "Repro task" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Agent conversation" }).getByText("Docked task transcript"),
+  ).toBeVisible();
 });
 
 test("docks a session tab dropped on the tool window", async ({ page }) => {
@@ -99,7 +104,7 @@ test("docks a session tab dropped on the tool window", async ({ page }) => {
     const contributionsPath = "/src/workbench/contributions.ts";
     const store = await import(storePath);
     const { TOOL_WINDOW } = await import(modelPath);
-    const { toolWindowService } = await import(contributionsPath);
+    const { editorService, toolWindowService } = await import(contributionsPath);
     store.useAgents.setState({
       loaded: true,
       error: null,
@@ -107,9 +112,13 @@ test("docks a session tab dropped on the tool window", async ({ page }) => {
       tasks: new Map([[task.id, task]]),
       unread: new Set(),
       docked: null,
+      homeOpen: false,
     });
     toolWindowService().show(TOOL_WINDOW, true);
-    store.openTask(task.id);
+    await editorService().openInput(
+      { kind: "agent-session", key: `agent:${task.id}`, data: { task: task.id, title: task.title } },
+      { focus: true },
+    );
   }, TASK);
   await page.getByRole("tab", { name: "Repro task" }).waitFor();
 

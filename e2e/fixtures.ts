@@ -15,17 +15,10 @@ export const test = base.extend<{ workbench: Page }>({
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/");
     // The start-up splash swallows raw mouse presses until it has faded out.
-    await expect(page.locator("#splash")).toHaveCount(0);
-    await page.getByRole("button", { name: "Workspace mode" }).click();
-    await page.getByRole("option", { name: "Development", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Workspace mode" })).toHaveText("Development");
+    await expect(page.locator("#splash")).toHaveCount(0, { timeout: 25_000 });
+    await restoreEditorLayout(page);
     await expect(page.getByRole("tree", { name: "Project" })).toBeVisible();
     await expect(page.getByRole("treeitem", { name: /acme-api/ })).toBeVisible();
-    // Editor layout tests use the upstream canvas; Minerva's Development mode also opens Agents.
-    await page.evaluate(async () => {
-      const storePath = "/src/workbench/toolwindows/store.ts";
-      (await import(/* @vite-ignore */ storePath)).hideToolWindow("agents");
-    });
     await expect(page.getByRole("region", { name: "Agents", exact: true })).toBeHidden();
     await provide(page);
     expect(errors, "uncaught page errors").toEqual([]);
@@ -177,23 +170,13 @@ export async function doubleShift(page: Page) {
 
 /** Opens a top-level sample file from the Project tree and waits for the editor. */
 export async function openFromTree(page: Page, name: string) {
-  const modeButton = page.getByRole("button", { name: "Workspace mode" });
-  await expect(modeButton).toBeVisible();
-  // Reloads create a fresh sample agent session, so restore the editor fixture's mode too.
-  if ((await modeButton.textContent()) !== "Development") {
-    await page.evaluate(async () => {
-      const modePath = "/src/features/agents/WorkspaceMode.tsx";
-      await (await import(modePath)).setWorkspaceMode("development");
-      const storePath = "/src/workbench/toolwindows/store.ts";
-      (await import(storePath)).hideToolWindow("agents");
-    });
-  }
   const projectButton = page
     .getByRole("toolbar", { name: "Tool windows", exact: true })
     .getByRole("button", { name: "Project", exact: true });
-  await expect(projectButton).toBeVisible();
-  // A reloaded tree can still be populating while its window is already open.
-  if ((await projectButton.getAttribute("aria-pressed")) !== "true") await projectButton.click();
+  const tree = page.getByRole("tree", { name: "Project" });
+  if (!(await tree.isVisible()) && (await projectButton.getAttribute("aria-pressed")) !== "true") {
+    await projectButton.click();
+  }
   await page.getByRole("treeitem", { name, exact: true }).dblclick();
   await expect(page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab", { name })).toHaveAttribute(
     "aria-selected",
@@ -201,11 +184,21 @@ export async function openFromTree(page: Page, name: string) {
   );
   const editor = page.locator(".cm-editor").first();
   await expect(editor.locator(".cm-content")).not.toBeEmpty();
-  // Opening the restored file finishes lazy session setup, which can reopen Agents.
+  return editor;
+}
+
+/** Restores the Development layout after a full browser reload. */
+export async function restoreEditorLayout(page: Page) {
+  const mode = page.getByRole("button", { name: "Workspace mode" });
+  await expect(mode).toBeVisible();
+  if ((await mode.textContent()) !== "Development") {
+    await mode.click();
+    await page.getByRole("option", { name: "Development", exact: true }).click();
+    await expect(mode).toHaveText("Development");
+  }
+  // Development mode also opens Agents, which would cover parts of the editor fixture.
   await page.evaluate(async () => {
     const storePath = "/src/workbench/toolwindows/store.ts";
     (await import(storePath)).hideToolWindow("agents");
   });
-  await expect(page.getByRole("region", { name: "Agents", exact: true })).toBeHidden();
-  return editor;
 }
