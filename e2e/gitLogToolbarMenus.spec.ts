@@ -373,6 +373,9 @@ test("a click in the User filter shows only that user's commits, without check m
       setLogOptions({ showBranches: false, showDetails: false });
       const h = window.__ipc.handlers;
       h.vcs_log_users = () => [alice, "Author <author@example.com>", bob];
+      const usersModule = "/src/features/vcs/log/logUsers.ts";
+      const { fetchLogUsers } = await import(/* @vite-ignore */ usersModule);
+      await fetchLogUsers("/dev/acme-api");
       const log = h.vcs_log!;
       h.vcs_log = (args) => {
         (window as { logAuthors?: unknown }).logAuthors = (args.query as { authors: string[] }).authors;

@@ -27,13 +27,13 @@ for (const active of ["conversation", "file"] as const) {
     await page.getByRole("treeitem", { name: "README.md", exact: true }).dblclick();
     await expect(page.getByRole("tab", { name: "README.md", exact: true })).toBeVisible();
     await page.evaluate(
-      async ({ first, second }) => {
+      async ({ first, second, active }) => {
         const storePath = "/src/features/agents/store.ts";
         const ipcPath = "/src/platform/ipc.ts";
         const contributionsPath = "/src/workbench/contributions.ts";
         const store = await import(storePath);
         const { commands } = await import(ipcPath);
-        const { toolWindowService } = await import(contributionsPath);
+        const { editorService } = await import(contributionsPath);
         commands.agentChanges = async () => ({ status: "ok", data: [] });
         const entries: AgentEntry[] = [{ type: "agent", text: "The active conversation stays here." }];
         store.useAgents.setState({
@@ -46,7 +46,7 @@ for (const active of ["conversation", "file"] as const) {
           ]),
           entries: new Map([
             [first.id, entries],
-            [second.id, []],
+            [second.id, [{ type: "agent", text: "The other conversation opens." }]],
           ]),
           composers: new Map([[first.id, { text: "Keep this unsent draft", files: [], images: [] }]]),
           unread: new Set(),
@@ -54,23 +54,27 @@ for (const active of ["conversation", "file"] as const) {
           homeOpen: false,
           sessionLocation: "editor",
         });
-        toolWindowService().show("agents", true);
         store.openTask(first.id);
+        if (active === "file") await editorService().openFile("/dev/acme-api/README.md", { focus: true });
       },
-      { first, second },
+      { first, second, active },
     );
-    const firstTab = page.getByRole("tab", { name: first.title, exact: true });
+    const conversation = page.getByRole("region", { name: "Agent conversation" });
+    const firstMessage = conversation.getByText("The active conversation stays here.", { exact: true });
+    const secondMessage = conversation.getByText("The other conversation opens.", { exact: true });
     const fileTab = page.getByRole("tab", { name: "README.md", exact: true });
-    await expect(firstTab).toHaveAttribute("aria-selected", "true");
-    if (active === "file") await fileTab.click();
-    const current = active === "file" ? fileTab : firstTab;
-    const target = page.getByRole("tree", { name: "Agent tasks" }).getByText(second.title, { exact: true });
+    const expectCurrent = async () => {
+      await expect(firstMessage).toBeVisible();
+      if (active === "file") await expect(fileTab).toHaveAttribute("aria-selected", "true");
+    };
+    await expectCurrent();
+    const target = page.getByRole("complementary", { name: "Chat history" }).getByText(second.title, { exact: true });
     await target.click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: "Rename…", exact: true })).toBeVisible();
-    await expect(current).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: second.title, exact: true })).toHaveCount(0);
+    await expectCurrent();
+    await expect(secondMessage).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(current).toHaveAttribute("aria-selected", "true");
+    await expectCurrent();
     await expect
       .poll(() =>
         page.evaluate(async (id) => {
@@ -80,6 +84,6 @@ for (const active of ["conversation", "file"] as const) {
       )
       .toBe("Keep this unsent draft");
     await target.click();
-    await expect(page.getByRole("tab", { name: second.title, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(secondMessage).toBeVisible();
   });
 }

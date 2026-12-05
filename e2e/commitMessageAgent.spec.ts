@@ -92,7 +92,7 @@ async function stubRepositoryAndAgent(page: Page, reply: string) {
       agents.useAgents.setState({
         loaded: true,
         error: null,
-        providers: [{ id: "claude", name: "Claude", installed: true, config: [] }],
+        providers: [{ id: "claude", name: "Claude", installed: true, config: [], source: { kind: "builtin" } }],
         tasks: new Map([[task.id, task]]),
         unread: new Set(),
       });
