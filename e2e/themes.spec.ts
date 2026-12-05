@@ -1,4 +1,4 @@
-import { expect, openFromTree, test } from "./fixtures";
+import { expect, openFromTree, restoreEditorLayout, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 test.setTimeout(60_000);
@@ -101,6 +101,7 @@ for (const palette of palettes) {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.reload();
+    await restoreEditorLayout(page);
     await expect(page.getByRole("tree", { name: "Project" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-color-theme", palette.id);
     const cached = await page.evaluate(() => JSON.parse(localStorage.getItem("openidea.theme")!));
