@@ -46,7 +46,7 @@ async fn check_shell_handoff(fail_turn: bool) {
             let (mut socket, _) = listener.accept().await.unwrap();
             request(&mut socket).await;
             let command = if cfg!(windows) {
-                "Write-Output 'background-ready'; Start-Sleep -Seconds 30"
+                "[Console]::WriteLine('background-ready'); Start-Sleep -Seconds 30"
             } else {
                 "printf 'background-ready\\n'; sleep 30"
             };

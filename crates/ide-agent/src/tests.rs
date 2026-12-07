@@ -3374,7 +3374,7 @@ async fn fork_session_uses_the_id_copilot_assigns() {
 
     let task = mgr.fork_session("copilot", NATIVE_SOURCE, tmp.path()).unwrap();
     for _ in 0..200 {
-        if !agent.forks.lock().is_empty() {
+        if mgr.task(&task.id).unwrap().state.lock().session_id.as_deref() == Some("s2") {
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;

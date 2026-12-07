@@ -275,7 +275,9 @@ jobs:
           curl -fsSL "https://download.jetbrains.com/language-server/kotlin-server/$KOTLIN_LSP/kotlin-server-$KOTLIN_LSP.tar.gz" \
             | tar xz -C "$RUNNER_TEMP/kotlin-lsp" --strip-components=1
           # The native launcher uses the server's bundled runtime and keeps JAVA_HOME for Gradle.
-          ln -s "$RUNNER_TEMP/kotlin-lsp/bin/intellij-server" "$RUNNER_TEMP/bin/kotlin-lsp"
+          # Invoke the launcher by its real path so it can locate its bundled runtime.
+          printf '#!/bin/sh\nexec "%s/bin/intellij-server" "$@"\n' "$RUNNER_TEMP/kotlin-lsp" > "$RUNNER_TEMP/bin/kotlin-lsp"
+          chmod +x "$RUNNER_TEMP/bin/kotlin-lsp"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # Xdebug for the debug smoke; Composer installs the fixture's Pest for the run smoke.
