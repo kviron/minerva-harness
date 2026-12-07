@@ -6,6 +6,7 @@ import { ApiProviderEditor } from "./ApiProviderEditor";
 import { AddProviderDialog } from "./AddProviderDialog";
 import { CodexSettings } from "./CodexSettings";
 import { ProviderList } from "./ProviderList";
+import { RunLimits } from "./RunLimits";
 import { useMinervaUsage } from "@/platform/minervaUsage";
 import { hasUsage, SubscriptionUsageView } from "@/workbench/SubscriptionUsage";
 import { useProviderConnections } from "./useProviderConnections";
@@ -68,6 +69,9 @@ export function MinervaSettings() {
         }
       />
       <div className={styles.details}>
+        <div className={styles.detailBody}>
+          <RunLimits />
+        </div>
         <div className={styles.detailHeading}>
           <h3>{selected === "openai-codex" ? "Codex" : provider?.name}</h3>
           {provider && selected !== "openai-codex" && (

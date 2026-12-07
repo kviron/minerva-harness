@@ -70,6 +70,14 @@ impl ProviderService {
             });
         }
         let has_tools = !dynamic_tools.is_empty();
+        let max_turns = if streaming && has_tools {
+            match self.step_limit().await? {
+                0 => usize::MAX,
+                limit => limit as usize,
+            }
+        } else {
+            1
+        };
         let selection_control = step_hook.as_ref().and_then(|hook| hook.run.selection.clone());
         let routes = if selection_control.is_some() { Some(self.run_routes(&provider.id).await?) } else { None };
         let step: selection_hook::StepState = Default::default();
@@ -158,7 +166,7 @@ impl ProviderService {
                     if let Some(routing_hook) = routing_hook { request.add_hook(routing_hook) } else { request };
                 let timeout = timeout::ModelTimeout::new();
                 let request = request.add_hook(identity_hook).add_hook(timeout.clone());
-                let request = if streaming { request.max_turns(if has_tools { 32 } else { 1 }) } else { request };
+                let request = if streaming { request.max_turns(max_turns) } else { request };
                 if !streaming {
                     let response =
                         timeout.run(async { request.await.map_err(|e| format!("Provider run failed: {e}")) }).await?;

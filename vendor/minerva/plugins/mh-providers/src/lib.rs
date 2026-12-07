@@ -629,6 +629,31 @@ impl ProviderService {
             usage_cache: Default::default(),
         })
     }
+    pub async fn step_limit(&self) -> Result<u32, String> {
+        let path = self.path.with_extension("step-limit.json");
+        tokio::task::spawn_blocking(move || match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(error.to_string()),
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
+
+    pub async fn set_step_limit(&self, limit: u32) -> Result<(), String> {
+        let path = self.path.with_extension("step-limit.json");
+        tokio::task::spawn_blocking(move || {
+            let dir = path.parent().ok_or("Missing provider config directory")?;
+            fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+            let mut file = tempfile::NamedTempFile::new_in(dir).map_err(|error| error.to_string())?;
+            serde_json::to_writer(&mut file, &limit).map_err(|error| error.to_string())?;
+            file.persist(path).map_err(|error| error.to_string())?;
+            Ok(())
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
+
     fn env_key(&self, id: &str, endpoint: &str) -> Option<String> {
         if !self.credentials.local_environment_fallback() || self.endpoint_policy == EndpointPolicy::Hosted {
             return None;

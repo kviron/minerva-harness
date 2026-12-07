@@ -228,6 +228,18 @@ test("terminal highlights visible occurrences of selected text in a single overl
   const terminal = page.getByRole("region", { name: "Terminal", exact: true });
   await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
 
+  // Wait for the newly opened tool window to fit before writing fixture rows.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const path = "/src/features/terminal/runtime.ts";
+        const { activeSession } = await import(path);
+        const term = activeSession()?.term;
+        return !!term && term.cols >= 40 && term.rows >= 3;
+      }),
+    )
+    .toBe(true);
+
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((r) => requestAnimationFrame(r));

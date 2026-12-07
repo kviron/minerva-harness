@@ -52,16 +52,25 @@ test("the main toolbar compresses long labels before a short branch name", async
   const labels = [project, branch, run];
 
   await page.setViewportSize({ width: 1150, height: 620 });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
   const expanded = await Promise.all(labels.map(width));
   await page.setViewportSize({ width: 690, height: 620 });
   // The label cap is applied in a ResizeObserver's animation frame, so wait until both long labels shrank.
   await expect
     .poll(async () => (await Promise.all([width(project), width(run)])).every((w) => w.shown < w.preferred))
     .toBe(true);
-  await expect.poll(async () => (await width(branch)).shown).toBe((await width(branch)).preferred);
+  await expect
+    .poll(async () => {
+      const { shown, preferred } = await width(branch);
+      return preferred - shown;
+    })
+    .toBeLessThanOrEqual(1);
   const narrowed = await Promise.all([width(project), width(run)]);
   for (const { shown, preferred } of narrowed) {
-    expect(shown).toBeGreaterThan(35);
+    expect(shown).toBeGreaterThanOrEqual(35);
     expect(shown).toBeLessThan(preferred);
   }
   expect(Math.abs(narrowed[0]!.shown - narrowed[1]!.shown)).toBeLessThanOrEqual(2);

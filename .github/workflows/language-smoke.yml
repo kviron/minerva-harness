@@ -274,7 +274,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/kotlin-lsp" "$RUNNER_TEMP/bin"
           curl -fsSL "https://download.jetbrains.com/language-server/kotlin-server/$KOTLIN_LSP/kotlin-server-$KOTLIN_LSP.tar.gz" \
             | tar xz -C "$RUNNER_TEMP/kotlin-lsp" --strip-components=1
-          ln -s "$RUNNER_TEMP/kotlin-lsp/kotlin-lsp.sh" "$RUNNER_TEMP/bin/kotlin-lsp"
+          # The native launcher uses the server's bundled runtime and keeps JAVA_HOME for Gradle.
+          # Invoke the launcher by its real path so it can locate its bundled runtime.
+          printf '#!/bin/bash\nexec "%s/bin/intellij-server" "$@" 2> >(tee -a "%s/kotlin-lsp-stderr.log" >&2)\n' "$RUNNER_TEMP/kotlin-lsp" "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/kotlin-lsp"
+          chmod +x "$RUNNER_TEMP/bin/kotlin-lsp"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # Xdebug for the debug smoke; Composer installs the fixture's Pest for the run smoke.
@@ -287,6 +290,10 @@ jobs:
       # The binaries from the build job, run from the crate directory as `cargo test` does.
       - working-directory: crates/ide-host
         run: ../../smoke-bin/language_smoke --ignored --exact ${{ matrix.language }}
+      - name: Kotlin server diagnostics
+        if: always() && matrix.language == 'kotlin'
+        run: cat "$RUNNER_TEMP/kotlin-lsp-stderr.log" || true
+
       # Problems › TypeScript Project Errors runs the project's own tsc: the global install stands in.
       - if: matrix.language == 'typescript'
         working-directory: crates/ide-host

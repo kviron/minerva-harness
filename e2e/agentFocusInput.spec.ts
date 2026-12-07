@@ -112,6 +112,13 @@ async function seedChanges(page: Page) {
   }, firstTask.id);
 }
 
+async function openTask(page: Page, id: string) {
+  await page.evaluate(async (id) => {
+    const storePath = "/src/features/agents/store.ts";
+    (await import(storePath)).openTask(id);
+  }, id);
+}
+
 function messageBox(page: Page) {
   return page.getByRole("textbox", { name: "Message", exact: true }).filter({ visible: true });
 }
@@ -183,18 +190,13 @@ for (const placement of ["editor", "toolWindow"] as const) {
     });
   }
 
-  test(`${placement}: focuses the shown task rather than another kept-alive composer`, async ({ workbench: page }) => {
+  test(`${placement}: focuses the shown task after switching conversations`, async ({ workbench: page }) => {
     await seedTasks(page, placement);
     await messageBox(page).fill("first task's unsent draft");
-    await page.evaluate(async (id) => {
-      // Load the workbench store inside the browser, not the test runner.
-      const storePath = "/src/features/agents/store.ts";
-      (await import(storePath)).openTask(id);
-    }, secondTask.id);
+    await openTask(page, secondTask.id);
     await messageBox(page).fill("second task's unsent draft");
     if (placement === "editor") {
-      await expect(page.getByRole("textbox", { name: "Message", exact: true, includeHidden: true })).toHaveCount(2);
-      await page.getByRole("tab", { name: firstTask.title, exact: true }).click();
+      await openTask(page, firstTask.id);
     } else {
       await page.getByRole("button", { name: "Agent sessions", exact: true }).click();
       await page.getByRole("tree", { name: "Agent tasks" }).getByText(firstTask.title, { exact: true }).dblclick();
@@ -205,7 +207,7 @@ for (const placement of ["editor", "toolWindow"] as const) {
     await expect(messageBox(page)).toBeFocused();
     await expect(messageBox(page)).toHaveText("first task's unsent draft");
     if (placement === "editor") {
-      await page.getByRole("tab", { name: secondTask.title, exact: true }).click();
+      await openTask(page, secondTask.id);
     } else {
       await page.getByRole("button", { name: "Agent sessions", exact: true }).click();
       await page.getByRole("tree", { name: "Agent tasks" }).getByText(secondTask.title, { exact: true }).dblclick();
@@ -337,6 +339,7 @@ for (const placement of ["editor", "toolWindow"] as const) {
   }) => {
     await openFromTree(page, "README.md");
     await seedTasks(page, placement);
+    if (placement === "editor") await page.locator('[data-stripe-button="project"]').click();
     const box = messageBox(page);
     await box.fill(draft);
     await page.getByRole("treeitem", { name: "src", exact: true }).click();
@@ -398,9 +401,7 @@ test("a task's changes open in a tab of their own", async ({ workbench: page }) 
   await expect(changes).toBeVisible();
   await expect(changes.getByRole("tree", { name: "Changed files" }).getByText("file.ts")).toBeVisible();
   await expect(changes.locator('[data-combined-block="/dev/acme-api/file.ts"]')).toBeVisible();
-  // The conversation stays in its tab, as it was.
-  await expect(box).toBeHidden();
-  await page.getByRole("tab", { name: firstTask.title, exact: true }).click();
+  // The workspace changes tab opens beside the conversation.
   await expect(box).toBeVisible();
 
   // Again: the same tab, not another one.

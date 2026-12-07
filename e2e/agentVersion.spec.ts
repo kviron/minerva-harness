@@ -50,6 +50,9 @@ test.beforeEach(async ({ workbench: page }) => {
         error: null,
       },
     });
+    const storePath = "/src/features/agents/store.ts";
+    const { useAgents } = await import(storePath);
+    useAgents.setState({ loaded: true, error: null, providers: [provider] });
   });
   await page.getByRole("button", { name: "Agents", exact: true }).click();
   await page.getByRole("button", { name: "New Agent Task", exact: true }).click();
@@ -69,8 +72,12 @@ test("refreshes an upgraded agent's version on window focus without losing the d
 });
 
 test("refreshes an upgraded agent's version when New Task is reopened", async ({ workbench: page }) => {
-  await page.getByRole("button", { name: "Close Tab", exact: true }).click();
-  await page.evaluate(() => window.dispatchEvent(new Event("test:agent-upgraded")));
+  await page.evaluate(async () => {
+    const storePath = "/src/features/agents/store.ts";
+    (await import(storePath)).useAgents.setState({ homeOpen: false });
+    window.dispatchEvent(new Event("test:agent-upgraded"));
+  });
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeHidden();
   await page.getByRole("button", { name: "New Agent Task", exact: true }).click();
   await expectVersion(page, "18.20.2");
 });
